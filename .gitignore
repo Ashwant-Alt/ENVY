@@ -1,0 +1,10 @@
+godot/.godot/
+.build/
+.scratch/
+*.log
+.DS_Store
+.openai/
+.sites-checkout/
+.env
+.env.*
+node_modules/

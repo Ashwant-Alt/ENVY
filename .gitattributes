@@ -1,0 +1,9 @@
+*.scn binary
+*.bin binary
+*.webp binary
+*.jpg binary
+*.woff2 binary
+*.svg text eol=lf
+*.gd text eol=lf
+*.gdshader text eol=lf
+*.cmd text eol=crlf

@@ -1,0 +1,16 @@
+Environment scans by Poly Haven, CC0
+https://polyhaven.com/license
+
+meadow    https://polyhaven.com/a/leafy_grass
+road    https://polyhaven.com/a/grassy_cobblestone
+earth    https://polyhaven.com/a/stony_dirt_path
+granite    https://polyhaven.com/a/rock_face_03
+bark    https://polyhaven.com/a/pine_bark
+slate    https://polyhaven.com/a/roof_slates_02
+wood    https://polyhaven.com/a/medieval_wood
+masonry    https://polyhaven.com/a/medieval_blocks_02
+plaster    https://polyhaven.com/a/white_plaster_rough_02
+sky    https://polyhaven.com/a/qwantani_late_afternoon_puresky
+clouds    https://polyhaven.com/a/kloofendal_misty_morning_puresky
+dusk    https://polyhaven.com/a/qwantani_dusk_2_puresky
+rain    https://polyhaven.com/a/kloofendal_overcast_puresky
