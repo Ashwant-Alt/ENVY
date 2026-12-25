@@ -9,7 +9,7 @@
       "pitch": 0.059,
       "horse": true,
       "icon": "ridge",
-      "tip": "Ride downhill toward the village and the river."
+      "tip": "The village sits just beyond the hillside."
     },
     {
       "name": "Willowbank Square",
@@ -45,7 +45,7 @@
       "yaw": 0.18,
       "pitch": -0.04,
       "icon": "wing",
-      "tip": "Meet the river dragon here to unlock flight."
+      "tip": "Look for the river dragon among the trees."
     },
     {
       "name": "Sporelight Bluffs",

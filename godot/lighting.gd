@@ -21,6 +21,7 @@ var reflected=false
 var last_settings=""
 var exposure=1.
 var scenes=[]
+var song_glow := OmniLight3D.new()
 var lantern_nodes=[]
 var lantern_points=[]
 var frame_accum=0.
@@ -103,6 +104,15 @@ func build(game,scene,cam,data):
 	mirror.current=true
 	mats.river.set_shader_parameter("picture",mirror_view.get_texture())
 	lantern_points=world.get_meta("lamps",[])
+	# Light from nearby floating lanterns falls across the rider and river.
+	# A single unshadowed source keeps the cost independent of the melody.
+	song_glow.name = "LanternGlow"
+	song_glow.light_color = Color("ffd597")
+	song_glow.omni_range = 7.85
+	song_glow.light_specular = .34
+	song_glow.omni_attenuation = 1.02
+	song_glow.visible = false
+	game.add_child(song_glow)
 	for i in 3:
 		var bulb=OmniLight3D.new()
 		bulb.light_color=Color("ffac51")
@@ -224,6 +234,12 @@ func update(s,dt):
 	else:reflected=false
 	mats.river.set_shader_parameter("reflection",1. if reflected else 0.)
 	mats.river.set_shader_parameter("skiff",Vector4(s.x,s.z,s.heading,s.power if s.boat else 0.))
+	var energy: float = s.get("resonance",0.)
+	song_glow.visible = energy>.035 and profile>0
+	if song_glow.visible:
+		var offset := Vector3(2.05+.33*sin(t*.75),3.8+.26*cos(t*1.27),1.42)
+		song_glow.position = Vector3(s.x,s.y,s.z)+offset.rotated(Vector3.UP,-s.yaw)
+		song_glow.light_energy = (.87+.054*sin(t*2.46))*energy*energy*(.48+.65*night)
 	var brightness=.22+.24*storm+.35*dusk+.52*night
 	mats.glass.emission_energy_multiplier=brightness
 	mats.lamp.emission_energy_multiplier=.8+brightness*.42

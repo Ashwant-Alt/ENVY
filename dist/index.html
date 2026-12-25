@@ -4,29 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c1716">
-<meta name="description" content="Ride through Willowbank Valley as the monsoon breaks. Explore mountain trails, a lantern-lit village, and a river dragon’s lookout.">
-<title>ENVY · Willowbank Valley</title>
+<title>ENVY · Play the Valley</title>
+<meta name="description" content="Tap the sky to make music. Ride, fly or drift through a valley that plays your melody back. Free to play in your browser.">
+<link rel="canonical" href="https://after-the-rain.workspace-313290.chatgpt.site/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ENVY">
+<meta property="og:title" content="ENVY · A valley you can play like an instrument">
+<meta property="og:description" content="Ride a horse, fly a dragon or drift downriver. Every tap releases a lantern and a note. Listen for the valley’s reply.">
+<meta property="og:url" content="https://after-the-rain.workspace-313290.chatgpt.site/">
+<meta property="og:image" content="https://after-the-rain.workspace-313290.chatgpt.site/art/envy-cover.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ENVY. A rider above Willowbank Valley surrounded by luminous lanterns.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ENVY · Play the Valley">
+<meta name="twitter:description" content="Every tap plays a note. The valley plays back.">
+<meta name="twitter:image" content="https://after-the-rain.workspace-313290.chatgpt.site/art/envy-cover.jpg">
 <link rel="icon" href="art/crest.svg">
 <link rel="preload" href="art/valley.webp" as="image">
 <link rel="preload" href="art/cinzel.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="hud.css">
+<link rel="stylesheet" href="echo.css">
 </head>
 <body>
-<main id="world">
+<main id="world" data-stage="intro">
   <canvas id="land" tabindex="0" aria-label="Willowbank Valley 3D game"></canvas>
   <div id="cinema"></div>
   <section id="hud" aria-label="Journey controls" hidden>
     <div id="place"><span class="caption" id="wx"><i data-icon="sun" id="wxIcon"></i><span id="wxName">Sunbreak</span></span><h2 id="placeName">Willow Ridge</h2><span id="placeNote"></span></div>
     <div id="compass"><canvas id="bearing" width="700" height="110" aria-label="Compass"></canvas><span id="waypoint"></span></div>
     <div class="gameTools tools">
+      <button id="muteGame" class="round" title="Mute audio" aria-label="Mute audio"><i data-icon="volume"></i></button>
       <button id="photo" title="Photo mode (P)" aria-label="Photo mode" class="round"><i data-icon="camera"></i></button>
       <button id="pause" title="Pause (Esc)" aria-label="Pause menu" class="round"><i data-icon="menu"></i></button>
     </div>
     <button id="mapToggle" aria-label="Open valley map" title="Valley map (M)">
       <canvas id="map" width="360" height="360"></canvas><span><i data-icon="map"></i><kbd>M</kbd></span>
     </button>
-    <button id="reins" class="action" hidden><i data-icon="horse"></i><b>Take the reins</b></button>
+    <button id="reins" class="action" hidden><i data-icon="horse"></i><b>Take control</b></button>
     <div id="actions">
       <button id="skiff" class="action" hidden><i data-icon="boat"></i><b>Board skiff</b><kbd>F</kbd></button>
       <button id="dragon" class="action" hidden><i data-icon="wing"></i><b>Ride dragon</b><kbd>R</kbd></button>
@@ -53,32 +70,56 @@
     <div id="titleArt"></div><div id="screenShade"></div><div id="motes" aria-hidden="true"></div>
     <div class="tools">
       <button id="soundQuick" class="round" title="Mute audio" aria-label="Mute audio"><i data-icon="volume"></i></button>
+      <button id="settings" class="round" title="Settings" aria-label="Settings"><i data-icon="settings"></i></button>
       <button id="full" class="round" title="Full screen" aria-label="Full screen"><i data-icon="expand"></i></button>
     </div>
     <div id="mainMenu">
       <div class="wordmark">
         <img src="art/crest.svg" class="crest" alt="">
         <h1>ENVY</h1>
-        <div class="subtitle"><span></span>Willowbank Valley<span></span></div>
+        <div id="valleyName" class="subtitle">Willowbank Valley</div>
       </div>
       <nav id="choices" aria-label="Main menu">
-        <button id="enter" class="primary"><span>Begin Journey</span></button>
-        <button id="choose">Choose Location</button>
-        <button id="settings">Settings</button>
-        <button id="guide">How to Play</button>
+        <button id="enter" class="primary"><i data-icon="horse"></i><span>Ride the trail</span></button>
+        <button id="flyStart"><i data-icon="wing"></i>Fly a dragon</button>
+        <button id="waterStart"><i data-icon="boat"></i>Drift by boat</button>
+        <button id="resumeHome" hidden><i data-icon="play"></i>Resume journey</button>
       </nav>
     </div>
     <div class="introFoot">
-      <div class="keyHelp"><i data-icon="arrows"></i> Navigate <em></em> <i data-icon="return"></i> Select</div>
-      <button id="startLabel"><i data-icon="pin"></i><span>Willow Ridge</span></button>
+      <button id="guide"><i data-icon="help"></i>How to play</button>
+      <button id="choose"><i data-icon="map"></i>Valley map</button>
     </div>
     <noscript>Enable JavaScript to explore Willowbank Valley.</noscript>
   </section>
-  <section id="loading" hidden><div><img src="art/crest.svg" class="crest" alt=""><h2 id="opening">Willow Ridge</h2><span class="caption" id="boot" role="status">Preparing the valley</span>
+  <section id="loading" hidden aria-label="Loading the valley"><div>
+    <img src="art/crest.svg" class="crest" alt="">
+    <h2 id="opening">Willow Ridge</h2>
+    <p class="waitNote">Tap anywhere to play a melody while the valley opens.</p>
     <div class="progress"><div id="fill"></div></div>
-    <p class="waitNote">The first visit can take a little longer while your device prepares the 3D valley.</p>
-    <button class="subtle" id="cancel">Back to menu</button>
-    <a id="liteLink" href="?lite=1">Use lightweight graphics</a></div></section>
+    <span class="caption" id="boot" role="status">Preparing the valley</span>
+    <div class="loadActions"><button class="subtle" id="cancel">Back to menu</button>
+    <button class="subtle" id="liteLink">Quick start</button></div>
+  </div></section>
+  <canvas id="lights" aria-hidden="true"></canvas>
+  <div id="echoDeck" role="group" aria-label="Play and share music">
+    <button id="tryNote" aria-label="Play a note" title="Play a note or press keys 1 to 8">
+      <i data-icon="notes"></i><span>Tap the lights to make music</span>
+    </button>
+    <button id="musicToggle" aria-controls="instrument" aria-expanded="false" hidden>
+      <i data-icon="notes"></i><span>Play music</span>
+    </button>
+    <div id="instrument" hidden role="group" aria-label="Eight musical keys"></div>
+    <span id="padHint" hidden>Tap or slide across the keys</span>
+    <button id="restoreNote" hidden>Undo clear</button>
+    <div id="phrase" hidden>
+      <button id="repeat" title="Loop melody (L)" aria-label="Loop melody" aria-pressed="false"><i data-icon="loop"></i><span>Loop</span></button>
+      <canvas width="240" height="80" id="score" aria-hidden="true"></canvas>
+      <button id="erase" title="Clear melody" aria-label="Clear melody"><i data-icon="backspace"></i></button>
+      <button id="send" title="Share melody" aria-label="Share melody"><i data-icon="share"></i><span>Share</span></button>
+    </div>
+  </div>
+  <div class="sr" id="liveMusic" aria-live="polite"></div>
   <dialog id="panel" aria-labelledby="panelName">
     <header><div><span class="caption" id="panelKicker">ENVY</span><h2 id="panelName">Settings</h2></div><button id="dismiss" aria-label="Close" class="round"><i data-icon="close"></i></button></header>
     <section id="options" hidden>
@@ -90,6 +131,7 @@
       <div id="scene" class="settingsTab">
         <label class="row">Weather<select id="weather"><option value="auto">Natural cycle</option><option value="sun">Sunbreak</option><option value="rain">Monsoon rain</option><option value="mist">Morning mist</option></select></label>
         <label class="row">Light<select id="day"><option value="gold">Golden hour</option><option value="noon">Daylight</option><option value="dusk">Twilight</option><option value="night">Moonlight</option><option value="cycle">Day into night</option></select></label>
+        <label class="row">Music changes the sky<input type="checkbox" id="musicSky" checked></label>
         <label class="row">Lightning flashes<input type="checkbox" id="flashes"></label>
         <label class="row">Spirit companion<input type="checkbox" id="spirit" checked></label>
       </div>
@@ -98,7 +140,7 @@
         <label>Ambience <output id="ambOut"></output><input id="amb" value="65" type="range" min="0" max="100"></label>
         <label>Rain <output id="rainVolOut"></output><input id="rainVol" value="52" type="range" min="0" max="100"></label>
         <label>Thunder <output id="thunderOut"></output><input id="thunder" value="35" type="range" min="0" max="100"></label>
-        <label>Music <output id="musicOut"></output><input id="music" value="22" type="range" min="0" max="100"></label>
+        <label>Background music <output id="musicOut"></output><input id="music" value="22" type="range" min="0" max="100"></label>
       </div>
       <div id="display" class="settingsTab" hidden>
         <label class="row">Graphics<select id="quality"><option value="smooth">Smooth</option><option value="balanced" selected>Balanced</option><option value="crisp">Crisp</option></select></label>
@@ -111,7 +153,12 @@
       <div class="panelFoot"><button id="reset" class="subtle">Restore defaults</button><button id="done" class="solid">Done</button></div>
     </section>
     <section id="help" hidden>
+      <p class="tip">Drag the view to look around. During a journey, open <b>Play music</b> and tap or slide across the eight keys. Each note releases a lantern. Pause to hear the valley answer. Choose <b>Done</b> to stop playing.</p>
+      <p class="tip">On the title screen you can also play the floating lights directly. <b>Loop</b> repeats your last 24 notes. <b>Share</b> creates a link that others can open and add to.</p>
       <div class="helpRows">
+        <p>Open or close music <kbd>T</kbd></p>
+        <p>Play notes <span><kbd>1</kbd> to <kbd>8</kbd></span></p>
+        <p>Loop your melody <kbd>L</kbd></p>
         <p>Move <span><kbd>W A S D</kbd> or arrow keys</span></p>
         <p>Look around <span>Drag or <kbd>Q</kbd> <kbd>E</kbd></span></p>
         <p>Mount or dismount <kbd>B</kbd></p>
@@ -125,9 +172,17 @@
         <p>Hide or show controls <kbd>H</kbd></p>
         <p>Pause <kbd>Esc</kbd></p>
       </div>
-      <p class="tip">On touchscreens, move with the thumbstick and drag anywhere else to look. Visit Dragon Lookout to unlock flight. Start rowing at the boathouse. Docking brings you to the nearest jetty.</p>
-      <p class="tip">For a guided ride from Willow Ridge to Lantern Falls, choose Scenic Ride in the pause menu. Move or brake to take over. In photo mode, press V to hide the rider and spirit.</p>
+      <p class="tip">Move or brake to steer yourself. On touchscreens use the thumbstick. Fly from open ground and board a boat at any jetty. Pause to switch journeys.</p>
       <div class="panelFoot"><button id="credits" class="subtle">Credits</button><button id="understood" class="solid">Got it</button></div>
+    </section>
+    <section id="sharing" hidden>
+      <div class="scorePrint"><canvas id="songArt" width="1200" height="630" aria-label="Melody preview"></canvas></div>
+      <p id="shareNote" class="tip"></p>
+      <button class="solid" id="copyLink"><i data-icon="link"></i><span>Copy melody link</span></button>
+      <button class="subtle" id="deviceShare"><i data-icon="share"></i>Share via device</button>
+      <input id="linkText" type="url" aria-label="Melody link" spellcheck="false" readonly>
+      <p id="copyResult" role="status"></p>
+      <div class="panelFoot"><button class="subtle" id="previewMelody"><i data-icon="play"></i>Listen</button><button id="saveCard" class="subtle">Save card</button><button id="backMusic" class="subtle">Back to play</button></div>
     </section>
     <section id="about" hidden>
       <p>The 3D valley runs on <a href="licenses/Godot.txt" target="_blank">Godot 4.8</a>. A lightweight version is available for older devices.</p>
@@ -143,7 +198,13 @@
     </section>
     <nav id="paused" class="pauseButtons" hidden>
       <button id="resume" class="primary"><span>Resume</span></button>
-      <button data-go="routes">Valley Map</button><button id="tourPause">Scenic Ride</button><button id="takePhoto">Photo Mode</button>
+      <div class="crossroads" aria-label="Start a new journey">
+        <button id="tourPause"><i data-icon="horse"></i>Ride</button>
+        <button id="flyPause"><i data-icon="wing"></i>Fly</button>
+        <button id="waterPause"><i data-icon="boat"></i>Drift</button>
+      </div>
+      <button data-go="routes">Valley Map</button>
+      <button id="sendPause">Share melody</button><button id="takePhoto">Photo Mode</button>
       <button data-go="options">Settings</button><button data-go="help">How to Play</button>
       <button id="minimal">Hide Controls</button>
       <button id="leave">Main Menu</button>

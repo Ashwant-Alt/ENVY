@@ -4,7 +4,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
-const mime={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.txt':'text/plain;charset=utf-8','.bin':'application/octet-stream'};
+const mime={'.html':'text/html;charset=utf-8','.js':'text/javascript;charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.jpg':'image/jpeg','.txt':'text/plain;charset=utf-8','.bin':'application/octet-stream'};
 const play=process.argv.includes('--play');
 const server=createServer(async(req,res)=>{
   try{

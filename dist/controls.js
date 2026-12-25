@@ -8,23 +8,24 @@ export function controls(state,preferences,events){
   function clear(){keys.clear();drag=null;stick=null;forward=right=0;braking=fast=false;dot.style.transform='';$('sprint').setAttribute('aria-pressed','false')}
   function sample(){
     const key=(...k)=>+k.some(code=>keys.has(code));
+    if(drag&&state().tour)state().tourLook=3.2;
     return {forward:clamp(forward+key('KeyW','ArrowUp')-key('KeyS','ArrowDown'),-1,1),
       right:clamp(right+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),-1,1),
       turn:key('KeyE')-key('KeyQ')+(state().photo?key('ArrowRight')-key('ArrowLeft'):0),stop:braking||key('Space'),fast:fast||key('ShiftLeft','ShiftRight')};
   }
   const actions={KeyM:events.map,KeyV:events.view,KeyR:events.dragon,KeyB:events.ride,KeyF:events.board,KeyP:events.photo,KeyH:events.minimal,Escape:events.pause};
-  const menuButtons=Array.from($('choices').children);
+  const menuButtons=()=>Array.from($('choices').children).filter(el=>!el.hidden);
   addEventListener('keydown',e=>{
     if(e.ctrlKey||e.metaKey||e.altKey)return;
     const s=state(),code=e.code;
     if($('panel').open)return;
     if(!s.active){
       if(!$('loading').hidden){if(code==='Escape')$('cancel').click();return}
-      const i=menuButtons.indexOf(document.activeElement);
+      const buttons=menuButtons(),i=buttons.indexOf(document.activeElement);
       if(['ArrowUp','KeyW','ArrowDown','KeyS'].includes(code)){
         e.preventDefault();
-        const n=menuButtons.length,j=(code==='ArrowUp'||code==='KeyW')?-1:1;
-        menuButtons[(Math.max(0,i)+n+j)%n].focus();
+        const n=buttons.length,j=(code==='ArrowUp'||code==='KeyW')?-1:1;
+        buttons[(i<0?(j>0?0:n-1):(i+n+j)%n)].focus();
       }
       if(code==='Enter'&&!e.repeat&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();$('enter').click()}
       return;
@@ -49,12 +50,14 @@ export function controls(state,preferences,events){
   addEventListener('blur',clear);
   document.addEventListener('visibilitychange',()=>{clear();events.visibility()});
   document.addEventListener('pointerdown',e=>{
-    if(e.target.id!=='land'||!state().active||$('panel').open||drag!==null)return;
+    if(e.target.id!=='land'||e.button!==0||!state().active||$('panel').open||drag!==null)return;
     e.target.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};
   },true);
   document.addEventListener('pointermove',e=>{
     if(e.pointerId!==drag?.id)return;
     const k=preferences().sense*.000084,s=state();
+    if(e.pointerType==='touch'&&!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<2)return;
+    drag.moved=true;
     if(s.tour)s.tourLook=3.2;
     s.yaw+=(e.clientX-drag.x)*k;s.tilt=clamp(s.tilt-(e.clientY-drag.y)*k,-.92,.75);
     drag.x=e.clientX;drag.y=e.clientY;

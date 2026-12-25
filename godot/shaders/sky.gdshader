@@ -11,6 +11,7 @@ uniform float night=.0;
 uniform float noon=.0;
 uniform float lightning=.0;
 uniform float clock=.0;
+uniform float song=0.;
 float hash(vec2 p){return fract(sin(dot(p,vec2(126.51,243.87)))*23712.1765);}
 void sky(){
  vec3 d=normalize(EYEDIR);
@@ -44,5 +45,21 @@ void sky(){
  color=mix(color,lunar,night);
  float disc=smoothstep(.999815,.99996,glow)+.29*pow(glow,825.);
  color+=vec3(1.,.89,.59)*disc*(1.-storm)*(1.-night);
+ if(song>.04 && h>.0){
+   // Two twisting curtains wrap continuously over the mountains. Uneven,
+   // slender folds move at different speeds along the magnetic horizon.
+   float t=clock*.19;
+   float a=yaw*6.2831853;
+   float ridge=.24+.071*sin(a*4.-t)+.045*sin(a*7.+t*.71);
+   float rays=a*13.+1.6*sin(a*7.+h*4.+t)+.42*sin(a*21.-t);
+   float grain=.51+.23*cos(rays*5.+t)+.16*sin(rays*13.)+.09*cos(rays*24.-t);
+   float y=h-ridge-.036*sin(rays+.7*t);
+   float swirl=smoothstep(-.014,.025,y)*exp(-max(0.,y)*(6.8-grain*2.6))*(.72+.28*sin(a*3.+t));
+   float fringe=h-.127-.035*sin(5.*a-t*.82)-.021*sin(rays*1.43+t);
+   float ribbon=smoothstep(-.015,.033,fringe)*exp(-max(.0,fringe)*11.);
+   vec3 lights=mix(vec3(.09,.88,.68),vec3(.42,.29,.88),smoothstep(.0,.27,y));
+   vec3 silk=lights*swirl*(.32+grain*.65)+vec3(.07,.46,.54)*ribbon*(.24+grain*.6);
+   color+=silk*smoothstep(.02,.18,h)*song*(.46+.54*night);
+ }
  COLOR=color+vec3(.34,.44,.57)*lightning;
 }

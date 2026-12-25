@@ -35,7 +35,7 @@ for(const [i,p] of locations.entries()){
 for(let z=51;z>=-80;z-=.25)assert(!blocked(road(z),z),'lane '+z);
 for(let x=road(-43);x<51;x+=.125)assert(!blocked(x,-43),'crossing '+x);
 const s=createJourney(0);s.active=true;
-changeMount(s,true);assert(!s.flight);
+changeMount(s,true);assert(s.flight,'flight is immediately available to a first-time player');
 travel(s,4);changeMount(s,true);tick(s,190);
 assert(s.unlocked&&s.flight&&s.alt>10);
 s.x=river(0);s.z=0;changeMount(s,true);assert(s.flight,'landing over water blocked');

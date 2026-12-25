@@ -7,7 +7,8 @@ import {advance,createJourney,travel,changeMount,locationAt,atmosphere} from './
 import {toggleBoat,dockInReach,closestDock} from './river.js';
 import {controls} from './controls.js';
 import {launch} from './runtime.js';
-import {startRide,stopRide} from './scenic.js';
+import {startRide,stopRide,launchFlight,launchDrift} from './scenic.js';
+import {music,invitation} from './music.js';
 
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
@@ -15,13 +16,22 @@ const diagnostic=query.get('diagnostics')==='1';
 const prefsKey='willowbank-v1',saveKey='envy-trail-2';
 function read(key){try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{return {}}}
 function write(key,o){try{localStorage.setItem(key,JSON.stringify(o))}catch{}}
-const defaults={amb:65,rainVol:52,thunder:35,music:22,sense:50,quality:'balanced',weather:'auto',day:'gold',flashes:false,mini:true,spirit:true,sound:true,sway:!matchMedia('(prefers-reduced-motion: reduce)').matches};
+const defaults={musicSky:true,amb:65,rainVol:52,thunder:35,music:0,sense:50,quality:'balanced',weather:'auto',day:'gold',flashes:false,mini:true,spirit:true,sound:true,sway:!matchMedia('(prefers-reduced-motion: reduce)').matches};
 const opts={...defaults};
 const journal=read(saveKey);
 const completed=new Set(Array.isArray(journal.visited)?journal.visited.filter(i=>locations[i]):[]);
 let s=createJourney(),ready=false,pending=false,selected=0,goal=null,controlsState,section='',timer=0;
 let stepAt=0,thunderAt=17,thunderCue=-1,birdAt=4,tickNote=0,beat=0,lastPlace='',noteUntil=0,lastCheck=-1,phase='',mountState='',hintUntil=10,progress=0;
-let startSpot=0,queuedRide=false,wasRiding=false,hiddenHUD=false,pressAt=null;
+let startSpot=0,tripMode='ride',hiddenHUD=false,pressAt=null,performer=null;
+let queuedMode='walk',sharedEntry=!!invitation?.notes.length,fromPause=false;
+let trip=0,quickStart=null;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function stage(name){
+  $('world').dataset.stage=name;
+  if(name==='play')$('hud').before($('lights'));
+  else $(name).prepend($('lights'));
+  performer?.stageChanged();
+}
 let requestStart;
 const requested=new Promise(resolve=>{requestStart=resolve});
 const panel=$('panel'),sound=new Atmosphere();
@@ -50,7 +60,10 @@ function sync(){
   }
   sound.vol=opts.amb/100;sound.music=opts.music/100;sound.rainVol=opts.rainVol/100;sound.thunder=opts.thunder/100;sound.mute=!opts.sound;
   if(sound.master)sound.set(sound.master.gain,sound.mute||!s.active||document.hidden?0:sound.vol,.08);
-  const b=$('soundQuick');b.title=b.ariaLabel=opts.sound?'Mute audio':'Enable audio';setIcon(b.firstElementChild,opts.sound?'volume':'mute');
+  sound.listen(!document.hidden);
+  for(const b of [$('soundQuick'),$('muteGame')]){
+    b.title=b.ariaLabel=opts.sound?'Mute audio':'Enable audio';setIcon(b.firstElementChild,opts.sound?'volume':'mute');
+  }
   $('mapToggle').classList.toggle('compact',!opts.mini);write(prefsKey,opts);
 }
 function enableSound(){
@@ -59,7 +72,7 @@ function enableSound(){
 setOptions(read(prefsKey));
 for(const id of Object.keys(defaults))$(id).addEventListener('input',()=>{sync();if(id==='sound'&&s.active)enableSound()});
 $('reset').onclick=()=>{setOptions(defaults);if(s.active)enableSound()};
-$('soundQuick').onclick=()=>{$('sound').checked=!opts.sound;sync();if(s.active)enableSound()};
+$('muteGame').onclick=$('soundQuick').onclick=()=>{$('sound').checked=!opts.sound;sync();enableSound();focusGame()};
 async function screen(){
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
   catch{if(!panel.open)notify('Full screen is unavailable here');else $('displayFull').textContent='Full screen unavailable'}
@@ -95,29 +108,33 @@ for(const [i,loc] of locations.entries()){
 }
 function show(name){
   controlsState?.clear();section=name;panel.dataset.sub=name;
-  const panels={options:'Settings',help:'How to Play',about:'Credits',routes:s.active?'Valley Map':'Choose Location',paused:'Journey Paused'};
+  const panels={sharing:performer?.hasMusic()?'Share your melody':'Share ENVY',options:'Settings',help:'How to Play',about:'Credits',routes:s.active?'Valley Map':'Choose Location',paused:'Journey Paused'};
   for(const k in panels)$(k).hidden=k!==name;
   $('panelName').textContent=panels[name];
-  $('panelKicker').textContent=name==='routes'?completed.size+' of '+locations.length+' visited':'ENVY';
+  $('panelKicker').textContent=name==='routes'?'Willowbank':'ENVY';
   if(name==='routes'){
     map.full(s,s.active,locations[goal]);$('pinBtn').hidden=!s.active;
     $('travel').textContent=s.active?'Travel here':'Begin here';
     $('stops').querySelectorAll('small').forEach((el,i)=>el.textContent=completed.has(i)?'Visited':'');
     selectStop(s.active?(goal??closest()):startSpot);
   }
-  if(name==='options')tab('scene');
+  if(name==='options'){
+    tab('scene');
+    $('switchMode').href=performer.modeLink(ready&&$('world').dataset.engine!=='godot'?'full':'lite');
+  }
   if(!panel.open)panel.showModal();panel.scrollTop=0;
   if(name==='paused'){
     $('minimal').textContent=hiddenHUD?'Show Controls':'Hide Controls';
-    $('tourPause').textContent=s.tour?'Take the Reins':'Scenic Ride';
     $('resume').focus();
   }
   if(s.active)s.paused=true;
 }
 function close(){
+  if(section==='sharing')performer.endSheet();
   section='';if(panel.open)panel.close();s.paused=document.hidden;focusGame();
 }
 function back(){
+  if(section==='sharing'&&fromPause){performer.endSheet();fromPause=false;return show('paused')}
   if(section==='about')return show('help');
   if(s.active&&['help','options'].includes(section))return show('paused');
   close();
@@ -126,7 +143,7 @@ $('dismiss').onclick=$('done').onclick=$('understood').onclick=back;
 $('credits').onclick=()=>show('about');
 $('pause').onclick=()=>show('paused');$('resume').onclick=close;
 $('settings').onclick=()=>show('options');$('guide').onclick=()=>show('help');
-$('choose').onclick=$('mapToggle').onclick=$('startLabel').onclick=()=>show('routes');
+$('choose').onclick=$('mapToggle').onclick=()=>show('routes');
 document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>show(el.dataset.go));
 panel.addEventListener('cancel',e=>{e.preventDefault();back()});
 panel.addEventListener('click',e=>{
@@ -140,65 +157,89 @@ function closest(){
 function remember(){
   write(saveKey,{visited:[...completed],dragon:s.unlocked||journal.dragon});
 }
-function go(i){
-  hiddenHUD=false;wasRiding=false;$('hud').hidden=false;
-  travel(s,i);s.unlocked=s.unlocked||!!journal.dragon;
-  if(s.unlocked)journal.dragon=true;
-  lastPlace='';lastCheck=-1;goal=null;hintUntil=s.time+8;
-  $('hint').innerHTML='<kbd>W A S D</kbd> Move <em></em> Drag to look <em></em> <kbd>Shift</kbd> '+(s.horse?'Gallop':'Run');
+function go(i,mode='walk'){
+  hiddenHUD=false;$('hud').hidden=$('echoDeck').hidden=$('lights').hidden=false;
+  startSpot=i;tripMode=mode;controlsState?.clear();
+  travel(s,i);
+  s.trip=++trip;
+  if(mode==='ride')startRide(s,opts.weather==='auto');
+  if(mode==='fly')launchFlight(s);
+  if(mode==='drift')launchDrift(s);
+  if(reduced)stopRide(s);
+  if(mode!=='ride'&&opts.weather==='auto')s.cycle=153;
+  lastPlace='';lastCheck=-1;goal=null;hintUntil=s.time+6;
+  $('hint').textContent=s.tour?'Drag to look · Move to steer':'WASD to move · Drag to look';
   completed.add(i);remember();updateHUD();
 }
 $('pinBtn').onclick=()=>{
   goal=goal===selected?null:selected;close();notify(goal===null?'Waypoint cleared':'Marked '+locations[goal].name);
 };
 $('travel').onclick=()=>{close();if(s.active)go(selected);else begin(selected)};
-function begin(i){
+function begin(i,mode='walk'){
   if(s.active)return;
-  startSpot=i;pending=true;enableSound();
-  $('startLabel').querySelector('span').textContent=$('opening').textContent=locations[i].name;
+  startSpot=i;queuedMode=mode;pending=true;enableSound();
+  $('opening').textContent=mode==='fly'?'Above Willowbank':mode==='drift'?'Willowbank River':locations[i].name;
   if(!ready){
     $('loading').hidden=false;
     $('intro').inert=true;
+    stage('loading');
     $('cancel').focus({preventScroll:true});
     requestStart();
     return;
   }
   $('intro').inert=false;
-  pending=false;s.active=true;s.paused=false;
-  go(i);
-  if(queuedRide)rideTrail();
+  pending=false;s.active=true;s.paused=document.hidden||panel.open;
+  go(i,mode);
   atmosphere(s,opts,9);s.wet=Math.max(s.wet,.43);s.quality=opts.quality;
-  $('loading').hidden=$('intro').hidden=true;$('hud').hidden=false;focusGame();
+  $('loading').hidden=$('intro').hidden=true;$('hud').hidden=false;
+  stage('play');focusGame();
 }
-$('cancel').onclick=()=>{queuedRide=false;pending=false;$('intro').inert=false;$('loading').hidden=true;$('enter').focus()};
-$('enter').onclick=()=>begin(startSpot);
+function chooseJourney(mode){
+  const index=mode==='fly'?4:mode==='drift'?3:0;
+  if(panel.open)close();
+  if(s.active){go(index,mode);focusGame()}else begin(index,mode);
+}
+function regularMenu(){
+  sharedEntry=false;
+  $('valleyName').textContent='Willowbank Valley';
+  $('enter').querySelector('span').textContent='Ride the trail';
+  setIcon($('enter').firstElementChild,'horse');
+}
+$('cancel').onclick=()=>{
+  pending=false;$('intro').inert=false;$('loading').hidden=true;
+  stage('intro');$('enter').focus();
+};
+$('liteLink').onclick=()=>{if(!ready&&quickStart)quickStart()};
+$('enter').onclick=()=>{
+  if(sharedEntry){
+    performer.resumeLink();
+    const {ride,stop}=invitation;
+    if(ride==='walk')begin(stop);
+    else chooseJourney(ride);
+  }else chooseJourney('ride');
+};
+$('flyStart').onclick=$('flyPause').onclick=()=>chooseJourney('fly');
+$('waterStart').onclick=$('waterPause').onclick=()=>chooseJourney('drift');
+$('tourPause').onclick=$('tourStart').onclick=()=>chooseJourney('ride');
 $('leave').onclick=()=>{
   close();controlsState.clear();s.active=false;s.photo=false;hiddenHUD=false;
   if(sound.master)sound.set(sound.master.gain,0,.1);
   $('hud').hidden=true;$('intro').hidden=false;$('toast').hidden=true;
-  $('enter').focus();$('enter').querySelector('span').textContent='Resume Journey';
-  $('enter').onclick=()=>{s.active=true;enableSound();$('intro').hidden=true;$('hud').hidden=false;focusGame()};
+  $('resumeHome').hidden=$('lights').hidden=$('echoDeck').hidden=false;regularMenu();stage('intro');$('resumeHome').focus();
 };
-function rideTrail(){
-  queuedRide=false;goal=null;controlsState.clear();
-  startRide(s,opts.weather==='auto');wasRiding=true;
-  hintUntil=0;updateHUD();focusGame();
-  notify('Scenic ride · Move or brake to take over');
-}
+$('resumeHome').onclick=()=>{
+  s.active=true;s.paused=document.hidden;enableSound();
+  $('intro').hidden=true;$('hud').hidden=false;stage('play');focusGame();
+};
 function takeOver(){
-  stopRide(s);wasRiding=false;updateHUD();focusGame();
+  stopRide(s);updateHUD();focusGame();
 }
-$('tourStart').onclick=()=>{close();queuedRide=true;begin(0)};
-$('tourPause').onclick=()=>{
-  close();
-  if(s.tour){takeOver();return}
-  go(0);rideTrail();
-};
 $('reins').onclick=takeOver;
 function minimal(){
   if(panel.open)close();
   hiddenHUD=!hiddenHUD;
-  $('hud').hidden=hiddenHUD;
+  if(hiddenHUD)performer?.finish();
+  $('hud').hidden=$('echoDeck').hidden=$('lights').hidden=hiddenHUD;
   if(hiddenHUD)notify('Tap the view or press H to show controls');
   focusGame();
 }
@@ -216,6 +257,7 @@ function mount(dragon=false){
   const msg=changeMount(s,dragon);notify(msg);updateHUD();focusGame();
 }
 function board(){
+  if(s.tour&&dockInReach(s))takeOver();
   const msg=toggleBoat(s);notify(msg);
   if(s.snap){lastPlace='';lastCheck=-1;hintUntil=0;updateHUD()}
   focusGame();
@@ -238,6 +280,8 @@ $('grid').onclick=()=>{
 function photo(){
   if(panel.open)close();
   controlsState.clear();s.photo=!s.photo;
+  if(s.photo)performer.finish();
+  $('echoDeck').hidden=$('lights').hidden=s.photo||hiddenHUD;
   $('hud').hidden=s.photo||hiddenHUD;$('photoTools').hidden=!s.photo;$('cinema').hidden=s.photo;
   $('toast').hidden=true;
   if(!s.photo){
@@ -252,17 +296,27 @@ function capture(){s.capture++;$('photoHint').textContent='Photograph requested'
 $('photo').onclick=$('takePhoto').onclick=$('exitPhoto').onclick=photo;
 $('plus').onclick=()=>zoom(-.09);$('minus').onclick=()=>zoom(.09);$('shutter').onclick=capture;
 $('view').onclick=view;$('ride').onclick=()=>mount();$('dragon').onclick=()=>mount(true);
+performer=music({sound,enableSound,notify,onClear:regularMenu,state:()=>s,preferences:()=>opts,hidden:()=>hiddenHUD,
+  route:()=>({ride:pending?queuedMode:s.active?(s.boat?'drift':s.flight?'fly':s.horse?'ride':'walk'):sharedEntry?invitation.ride:tripMode,stop:sharedEntry&&!s.active?invitation.stop:startSpot}),
+  openSheet(){fromPause=section==='paused';show('sharing')},closeSheet:back});
+stage('intro');
+if(sharedEntry){
+  $('valleyName').textContent=performer.name();
+  $('enter').querySelector('span').textContent='Play this melody';
+  setIcon($('enter').firstElementChild,'notes');
+}
 controlsState=controls(()=>s,()=>opts,{map:()=>show('routes'),pause:()=>show('paused'),view,dragon:()=>mount(true),ride:()=>mount(),board,photo,capture,zoom,landscape,minimal,visibility(){
   s.paused=document.hidden||panel.open;
   renderAt=performance.now();
   if(document.hidden&&sound.master)sound.set(sound.master.gain,0,.06);
 }});
 function updateHUD(){
-  if(wasRiding&&!s.tour){
-    wasRiding=false;
-    if(Math.hypot(s.x-64.8,s.z+85.42)<1.05)notify('Lantern Falls · End of the scenic ride');
-  }
   $('reins').hidden=!s.tour;
+  const controls=s.cruise==='fly'?'Steer dragon':s.cruise==='drift'?'Take the oars':'Take the reins';
+  if($('reins').lastElementChild.textContent!==controls){
+    $('reins').lastElementChild.textContent=controls;
+    setIcon($('reins').firstElementChild,s.cruise==='fly'?'wing':s.cruise==='drift'?'boat':'horse');
+  }
   $('actions').hidden=!!s.tour;
   const dock=dockInReach(s);
   const [place,tip]=s.boat?['Willowbank River','Nearest jetty · '+closestDock(s).name]:dock?[dock.name,'Board a skiff to explore the river.']:locationAt(s.x,s.z,s.flight);
@@ -271,12 +325,12 @@ function updateHUD(){
   }
   $('placeNote').style.opacity=s.time<noteUntil?1:0;
   $('hint').style.opacity=s.time<hintUntil?1:0;
-  if(phase!==s.phase+'-'+(s.night>.6)){
-    phase=s.phase+'-'+(s.night>.6);
+  if(phase!==s.phase+'-'+(s.night>.6)+'-'+(s.resonance>.46)){
+    phase=s.phase+'-'+(s.night>.6)+'-'+(s.resonance>.46);
     const labels=['Gathering clouds','Monsoon rain','Rain easing','Sunbreak','Morning mist'];
     const dark=s.night>.6&&s.phase===3;
-    $('wxName').textContent=dark?'Moonlight':labels[s.phase];
-    setIcon($('wxIcon'),dark?'moon':['cloud','rain','cloud','sun','mist'][s.phase]);
+    $('wxName').textContent=s.resonance>.46?'Aurora':dark?'Moonlight':labels[s.phase];
+    setIcon($('wxIcon'),s.resonance>.46?'notes':dark?'moon':['cloud','rain','cloud','sun','mist'][s.phase]);
   }
   const key=[s.unlocked,s.horse,s.flight,s.boat,!!dock].join();
   if(key!==mountState){
@@ -291,8 +345,7 @@ function updateHUD(){
   if(s.time-lastCheck>.18){
     lastCheck=s.time;
     const near=closest(),q=locations[near],d=Math.hypot(q.x-s.x,q.z-s.z);
-    if(d<6&&!s.flight&&!completed.has(near)){completed.add(near);remember();notify(q.name+' · '+completed.size+' of '+locations.length+' visited')}
-    if(s.unlocked&&!journal.dragon){journal.dragon=true;remember();notify('River dragon unlocked')}
+    if(d<6&&!s.flight&&!completed.has(near)){completed.add(near);remember()}
     if(goal!==null&&Math.hypot(locations[goal].x-s.x,locations[goal].z-s.z)<5){notify('Reached '+locations[goal].name);goal=null}
     const p=locations[goal];
     $('waypoint').textContent=p?p.name+' · '+Math.round(Math.hypot(p.x-s.x,p.z-s.z))+' m':'';
@@ -314,7 +367,7 @@ function soundscape(){
     stepAt=s.time+Math.PI*2/(3.14+.367*s.speed);sound.pulse('oar',.77);
   }
   if(s.time>birdAt){birdAt=s.time+4.1+Math.random()*7;if(s.rain<.31&&s.night<.36)sound.pulse('bird',.24+Math.random()*.38)}
-  if(s.time>tickNote){tickNote=s.time+2.4+(beat%3)*.38;sound.note(beat++)}
+  if(opts.music>0&&s.time>tickNote&&!performer.listening()&&!(s.resonance>.05)){tickNote=s.time+2.4+(beat%3)*.38;sound.note(beat++)}
   const rd=Math.abs(s.x-river(s.z));
   sound.update({rain:s.rain,wind:.26+s.storm*.6+Math.sin(s.time*.47)*.09+(s.flight?.3:0),shelter:s.shelter>.55,
     river:Math.max(.03,1-(rd-9)/36,1.4-Math.hypot(s.x-74,s.z+98)/22),
@@ -328,25 +381,27 @@ function step(dt,canvas){
   frames++;
   dt=Math.min((now-renderAt)/1000,.14);renderAt=now;
   if(s.active&&!s.paused){
+    if(!s.photo)performer.snapshot(s);else s.chimes=[];
     advance(s,controlsState.sample(),opts,dt);s.snap=false;
     if(!s.photo){soundscape();updateHUD()}
-  }
+  }else s.chimes=[];
   if(diagnostic){
-    Object.assign(canvas.dataset,{visibility:document.visibilityState,x:s.x.toFixed(2),z:s.z.toFixed(2),camera:s.yaw.toFixed(3),heading:s.heading.toFixed(3),dx:s.dx.toFixed(2),dz:s.dz.toFixed(2),mode:s.boat?'skiff':s.flight?'dragon':s.horse?'horse':'walk',time:s.time.toFixed(2),rain:s.rain.toFixed(2),night:s.night.toFixed(2),fps:String(fps),view:s.third?'third':'first'});
+    Object.assign(canvas.dataset,{resonance:(s.resonance||0).toFixed(2),cruise:s.cruise||(s.tour?'ride':'free'),visibility:document.visibilityState,x:s.x.toFixed(2),z:s.z.toFixed(2),camera:s.yaw.toFixed(3),heading:s.heading.toFixed(3),dx:s.dx.toFixed(2),dz:s.dz.toFixed(2),mode:s.boat?'skiff':s.flight?'dragon':s.horse?'horse':'walk',time:s.time.toFixed(2),rain:s.rain.toFixed(2),night:s.night.toFixed(2),fps:String(fps),view:s.third?'third':'first'});
   }
   return s;
 }
-launch({step,requested,colliders:treeColliders,progress(p){
+launch({step,requested,offerLite:fn=>{quickStart=fn},colliders:treeColliders,progress(p){
   progress=Math.max(progress,p);$('fill').style.width=(progress*100)+'%';
   $('boot').textContent=progress>.92?'Preparing light and scenery':'Loading valley · '+Math.round(progress*100)+'%';
 },ready(mode){
   ready=true;
   $('world').dataset.engine=mode;
+  $('switchMode').href=performer.modeLink('lite');
   if(mode!=='godot'){
-    $('switchMode').href=location.pathname;$('switchMode').textContent='Try Godot graphics';
+    $('switchMode').href=performer.modeLink('full');$('switchMode').textContent='Try Godot graphics';
     if(s.active)notify('Using lightweight graphics');
   }
-  if(pending)begin(startSpot);
+  if(pending)begin(startSpot,queuedMode);
 },fail(message){
   $('intro').inert=false;$('loading').hidden=true;$('error').hidden=false;
   if(diagnostic)$('errorText').textContent=message;

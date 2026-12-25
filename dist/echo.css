@@ -1,0 +1,287 @@
+/* Willowbank's playable title, score strip and melody card. */
+:root{--foot:max(1.65rem,env(safe-area-inset-bottom));--side:max(var(--edge),env(safe-area-inset-right));--ink:#0a1b18}
+html{height:100%;height:100dvh}
+#intro,#loading{touch-action:none;cursor:crosshair}
+#intro{background:#091915}
+#intro .tools{z-index:2;right:var(--side);top:max(1.6rem,env(safe-area-inset-top))}
+#intro .round{background:#091d1f7d;border-color:#fff3ce66}
+#intro .round:hover{background:#263c34d9}
+#mainMenu{margin-left:clamp(3rem,6.65vw,10rem);width:clamp(22rem,35vw,38rem);padding:0 0 1.8vh}
+#mainMenu .crest{width:clamp(4.6rem,6.2vw,6.75rem)}
+#screenShade{background:linear-gradient(0deg,#020d0edb,transparent 18%,transparent 86%,#020a0a4d),linear-gradient(90deg,#061614be 0%,#06161368 28%,transparent 61%)}
+.subtitle{font-size:clamp(.85rem,1.04vw,1.14rem);letter-spacing:.32em}
+#valleyName{transition:color .42s}
+#valleyName.answering{color:#b5f8e8;text-shadow:0 0 12px #50e8d78a}
+#choices{margin-top:clamp(2.2rem,6vh,4rem);width:min(89%,22.6rem);gap:.38rem}
+#choices button{font-family:var(--display);letter-spacing:.068em;line-height:1.2;min-height:clamp(2.93rem,6.3vh,3.65rem);gap:.82rem;font-size:clamp(1.05rem,1.3vw,1.29rem);font-weight:500}
+#choices button:not(.primary):before,#choices .primary:before,#choices .primary:after,#choices .primary span:before,#choices .primary span:after{content:none}
+#choices button:not(.primary){color:#fff5de;background:linear-gradient(90deg,transparent,#0818143a 23%,#0818143a 75%,transparent)}
+#choices button:not(.primary) i{color:var(--gold)}
+#choices button:not(.primary):hover{color:#ffdf98;background:linear-gradient(90deg,transparent,#ad924530,transparent)}
+#choices button.primary{border:1px solid #ffebae;min-height:clamp(3.5rem,7.3vh,4.38rem);color:#19271f;text-shadow:none;background:linear-gradient(107deg,#e3c387 0%,#f7e4ab 41%,#edd099 78%,#e4c081);box-shadow:inset 0 0 0 3px #e9cf94,inset 0 0 0 4px #614c254d,0 .6rem 2rem #0004;font-weight:600;margin-bottom:.55rem;transition:filter .22s,transform .22s;border-radius:.22rem}
+#choices button.primary:hover,#choices button.primary:focus-visible{filter:brightness(1.1);transform:translateY(-2px)}
+#choices i[data-icon],#choices i[data-icon] svg{width:1.47rem;height:1.47rem}
+#intro .introFoot{bottom:var(--foot);justify-content:flex-start;gap:1.9rem;width:fit-content;right:auto;left:max(var(--edge),env(safe-area-inset-left))}
+.introFoot button{font:500 .94rem Inter,sans-serif;color:#f5efdd;text-shadow:0 1px 4px #0009;min-height:2.9rem;gap:.6rem}
+.introFoot button i{color:var(--gold)}
+.introFoot button:hover{color:var(--gold)}
+#loading{display:flex;justify-content:flex-start;align-items:center;background:#0814127d;text-align:center;backdrop-filter:blur(4px)}
+#world[data-stage=loading] #intro>*:not(#titleArt,#screenShade,#motes){visibility:hidden}
+#loading>div{margin-left:clamp(3rem,6.65vw,10rem);width:clamp(22rem,35vw,38rem)}
+#loading h2{font-size:clamp(1.56rem,2.52vw,2.85rem)}
+#loading p{line-height:1.55;color:var(--cream);font-size:1rem}
+#boot{min-height:1.6rem;font-size:.83rem}
+.loadActions{display:flex;gap:1.45rem;justify-content:center;margin:1.5rem auto 0}
+#liteLink{display:inline-flex;gap:.45rem;margin:0}
+#cancel,#liteLink{font-size:.94rem}
+#lights{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:9;mix-blend-mode:normal}
+#intro #lights,#loading #lights{z-index:-1}
+#world[data-stage=play] #lights{z-index:0}
+#hud{z-index:1}
+#echoDeck{position:absolute;bottom:var(--foot);right:var(--side);z-index:10;pointer-events:none;display:flex;align-items:center;gap:.7rem}
+#world[data-stage=play] #echoDeck{right:50%;transform:translateX(50%);bottom:var(--edge)}
+#echoDeck button{pointer-events:auto;min-width:2.82rem;min-height:2.85rem;font-size:.92rem;font-weight:500;gap:.56rem}
+#echoDeck button:hover,#echoDeck button:focus-visible{color:var(--gold)}
+#tryNote i,#repeat i,#send i{color:var(--gold)}
+#tryNote{padding:.2rem .4rem;text-shadow:0 1px 3px #000,0 2px 9px #000b}
+#musicToggle,#phrase,#restoreNote{border:1px solid #ffe7b854;border-radius:3rem;background:#0a211ed9;box-shadow:0 3px 17px #0d141540;backdrop-filter:blur(12px)}
+#musicToggle{padding:.2rem 1.15rem;color:#fff8e2;white-space:nowrap}
+#musicToggle i{color:var(--gold)}
+#phrase{display:flex;align-items:center;padding:.12rem .52rem;gap:.14rem;pointer-events:auto}
+#phrase button{padding:0 .62rem}
+#phrase #erase{color:#e8e2cf;padding:0 .42rem}
+#repeat[aria-pressed=true] i,#repeat[aria-pressed=true]{color:#a5ffec}
+#send{position:relative}
+#send:before{content:"";height:1.33rem;width:1px;background:var(--line);margin-right:.45rem}
+#score{width:clamp(4.1rem,8vw,7.4rem);height:2.25rem}
+#restoreNote{position:absolute;bottom:calc(100% + .65rem);right:0;padding:0 1.05rem}
+#hint{bottom:calc(var(--edge) + 3.75rem);padding:.55rem .91rem;font-size:.9rem;letter-spacing:.006em;border-radius:2rem}
+#hud .gameTools{right:var(--side);top:max(1.45rem,env(safe-area-inset-top))}
+#reins{right:var(--side)}
+#place{top:max(1.5rem,env(safe-area-inset-top))}
+#placeNote{font-size:.91rem}
+#place h2{line-height:1.17}
+#photoTools{max-width:calc(100% - 1rem)}
+#panel[data-sub=sharing]{width:min(33rem,calc(100vw - 2rem))}
+#songArt{width:100%;display:block;aspect-ratio:1200/630;border-radius:3px}
+#shareNote{margin:1rem auto;color:#dde4d9;font-size:1rem;line-height:1.55}
+#copyLink{width:100%;min-height:3.1rem;font-size:1rem}
+#copyResult{font-size:.94rem;line-height:1.52;color:#b7f8db;margin:.62rem 0 0}
+#copyResult:empty{display:none}
+#deviceShare{display:flex;margin:.7rem auto 0}
+#linkText{display:block;width:100%;min-height:2.7rem;margin-top:.65rem;border:1px solid var(--line);border-radius:.3rem;background:#061614;padding:.4rem .76rem;color:#c8dcd2;text-overflow:ellipsis;user-select:all;-webkit-user-select:all}
+#linkText:focus{text-overflow:clip}
+#sharing .panelFoot{padding-top:.65rem;margin-top:.96rem}
+#sharing .panelFoot button{min-height:2.8rem}
+#panel[data-sub=paused]{padding-top:1.45rem;padding-bottom:1.45rem}
+#panel[data-sub=paused] header{padding-bottom:.95rem;margin-bottom:.65rem}
+#paused{margin-top:.85rem}
+#paused>button:not(.primary){min-height:2.87rem;text-transform:none;font:500 1rem Inter,sans-serif;letter-spacing:.013em}
+#paused .primary{min-height:3.34rem;margin-bottom:.4rem}
+.crossroads{display:flex;width:100%;margin:.26rem 0 .65rem;border-block:1px solid var(--line)}
+.crossroads button{min-height:3.75rem;font:500 1rem Inter,sans-serif;letter-spacing:.01em;gap:.56rem}
+.crossroads button:before{display:none}
+.crossroads i{color:var(--gold)}
+.sr{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+#toast{top:max(1.36rem,env(safe-area-inset-top));z-index:11}
+#about p,.tip,.helpRows p{font-size:1rem}
+#options .row{gap:.75rem}
+@media(max-width:1120px) and (min-width:681px){
+ #mainMenu,#loading>div{margin-left:3.75vw;width:37vw;min-width:19rem}
+ #mainMenu h1{font-size:11.3vw}
+ #choices button{font-size:1rem}
+ #choices{width:95%}
+ .subtitle{font-size:clamp(.79rem,1.45vw,1rem);letter-spacing:.24em}
+ #placeNote{display:none}
+ #actions #dragon{position:absolute;right:0;bottom:3.42rem;white-space:nowrap}
+}
+@media(max-width:930px),(pointer:coarse){
+ #hud .gameTools{gap:.47rem;top:max(1.04rem,env(safe-area-inset-top))}
+ #hud .gameTools .round{width:2.68rem;height:2.68rem}
+ #place h2{font-size:1.22rem}
+ #hint,#placeNote{display:none}
+ #world[data-stage=play] #echoDeck{bottom:max(1.17rem,env(safe-area-inset-bottom))}
+ #world[data-stage=play] #phrase #send span,#world[data-stage=play] #phrase #repeat span{display:none}
+ #world[data-stage=play] #phrase{gap:0}
+ #world[data-stage=play] #score{width:4.65rem}
+ #world[data-stage=play] #phrase button{padding:0 .5rem}
+ #world[data-stage=play] #send:before{display:none}
+}
+@media(max-width:670px) and (orientation:portrait),(max-aspect-ratio:2/3){
+ :root{--foot:max(1rem,env(safe-area-inset-bottom))}
+ #mainMenu,#loading>div{width:min(90vw,24rem);margin:0;min-width:0}
+ #mainMenu{padding-bottom:calc(var(--foot) + clamp(7.8rem,14.75vh,9.3rem))}
+ #mainMenu h1{font-size:clamp(4rem,min(23.6vw,10.6vh),6.8rem);letter-spacing:.13em}
+ #mainMenu .crest{width:clamp(3.1rem,7.7vh,4.25rem)}
+ #titleArt{background-size:auto 74%;background-position:87% 0}
+ #screenShade{background:linear-gradient(180deg,#08150f3b 0%,transparent 25%,#071b1650 36%,#071715ed 65%,#061312 93%)}
+ #intro .tools{right:var(--edge);gap:.52rem;top:max(1.05rem,env(safe-area-inset-top))}
+ #choices{margin-top:clamp(1.15rem,3.5vh,2.3rem);width:min(82%,18rem);gap:.2rem}
+ #choices button{font-size:1rem;min-height:clamp(2.65rem,5.68vh,3.5rem)}
+ #choices button.primary{min-height:clamp(3.05rem,6.43vh,3.92rem);margin-bottom:.22rem}
+ #choices i[data-icon],#choices i[data-icon] svg{width:1.29rem;height:1.29rem}
+ .subtitle{font-size:clamp(.76rem,3.34vw,.94rem);letter-spacing:.22em}
+ #intro .introFoot{width:100%;left:0;bottom:var(--foot);right:0;justify-content:center;gap:1.55rem}
+ #intro .introFoot button{font-size:.91rem}
+ #echoDeck{bottom:calc(var(--foot) + 3.88rem);right:50%;transform:translateX(50%);white-space:nowrap}
+ #tryNote{color:#fff5dc}
+ #tryNote i{color:#abebdb}
+ #loading{justify-content:center;align-items:center;background:#031515b8}
+ #loading p{font-size:1rem}
+ #world[data-stage=play] #echoDeck{bottom:calc(var(--foot) + 8.05rem)}
+ #world[data-stage=play] #echoDeck:not(.expanded){
+  right:auto;left:max(var(--edge),env(safe-area-inset-left));transform:none;
+  bottom:calc(max(var(--edge),env(safe-area-inset-bottom)) + 7.2rem)
+ }
+ #world[data-stage=play] #musicToggle{padding:.1rem .78rem}
+ #world[data-stage=play] #echoDeck button{font-size:.88rem}
+ #echoDeck #phrase{gap:0;padding:.05rem .4rem}
+ #echoDeck #phrase button{padding:0 .45rem;gap:.37rem}
+ #echoDeck #send:before{display:none}
+ #echoDeck #score{width:3.9rem;height:2rem}
+ #place{left:var(--edge);top:6.9rem;max-width:calc(100vw - 2 * var(--edge))}
+ #compass{top:4.36rem;left:auto;right:var(--edge);transform:none;width:49vw;text-align:right}
+ #waypoint{font-size:.85rem}
+ #actions #dragon,#actions.atPier #skiff{right:0;bottom:3.45rem}
+ #world:has(#actions:not([hidden]) #dragon:not([hidden]))[data-stage=play] #echoDeck.expanded{bottom:calc(var(--foot) + 11.68rem)}
+ #world:has(#actions.atPier:not([hidden]) #dragon:not([hidden]))[data-stage=play] #echoDeck.expanded{bottom:calc(var(--foot) + 15.2rem)}
+
+ #world:has(#actions.atPier) #actions #dragon{bottom:6.78rem}
+ #hud #actions.atPier #skiff{right:0}
+ #toast{top:max(31%,10.62rem);font-size:.85rem;padding:.65rem .88rem}
+ #photoTools{justify-content:center;gap:.29rem}
+ #photoTools button{width:clamp(2.2rem,11vw,2.82rem);height:clamp(2.2rem,11vw,2.82rem)}
+ #panel[data-sub=sharing] header h2{font-size:1.31rem}
+ #sharing .panelFoot{flex-wrap:wrap;justify-content:space-around}
+ #sharing .panelFoot button{font-size:.9rem}
+}
+@media (orientation:portrait) and (max-width:670px), (max-aspect-ratio:2/3){
+ #world[data-stage=play] #phrase #send span{display:inline}
+}
+@media (orientation:portrait) and (min-width:366px) and (max-width:670px), (min-width:366px) and (max-aspect-ratio:2/3){
+ #world[data-stage=play] #phrase #repeat span{display:inline}
+}
+@media(max-height:740px) and (orientation:portrait){
+ #mainMenu .crest{display:none}
+ #mainMenu{padding-bottom:calc(var(--foot) + 6.95rem)}
+ #choices{margin-top:1.05rem}
+ #echoDeck{bottom:calc(var(--foot) + 3.15rem)}
+ #mainMenu:has(#resumeHome:not([hidden])) .subtitle{display:none}
+}
+@media(max-height:570px) and (orientation:landscape){
+ #intro .tools{top:max(.88rem,env(safe-area-inset-top))}
+ #mainMenu,#loading>div{width:min(45vw,21rem);padding-bottom:2rem;min-width:0;margin-left:4vw}
+ #mainMenu .crest{width:clamp(1.9rem,9vh,3.3rem)}
+ #mainMenu h1{font-size:min(12vw,19vh)}
+ .subtitle{font-size:.78rem;letter-spacing:.17em}
+ #choices{margin-top:3.1vh;gap:.06rem}
+ #choices button{min-height:clamp(2.25rem,9.7vh,3rem);font-size:.97rem}
+ #choices button.primary{min-height:clamp(2.6rem,11.8vh,3.4rem);margin-bottom:.24rem}
+ #mainMenu:has(#resumeHome:not([hidden])) .crest{display:none}
+ #intro .introFoot{bottom:max(.42rem,env(safe-area-inset-bottom));gap:1.3rem}
+ #intro .introFoot button{font-size:.87rem;min-height:2.47rem}
+ #echoDeck{bottom:max(.4rem,env(safe-area-inset-bottom))}
+ #echoDeck button{font-size:.87rem}
+ #echoDeck #send:before,#echoDeck #send span,#echoDeck #repeat span{display:none}
+ #world[data-stage=play] #echoDeck{bottom:max(.81rem,env(safe-area-inset-bottom))}
+ #hud #place{top:1rem;left:calc(var(--edge) + 5.9rem)}
+ #hud #place h2{font-size:1.02rem}
+ #hud #compass{display:none}
+ #loading .waitNote{margin-bottom:.72rem}
+ #loading .loadActions{margin:.47rem auto}
+ #loading .progress{margin:.8rem auto}
+ #actions.atPier #dragon{right:8.9rem}
+}
+@media(max-height:374px) and (orientation:landscape){
+ #mainMenu .crest,#mainMenu:has(#resumeHome:not([hidden])) .subtitle{display:none}
+ #choices button:not(.primary){min-height:2.06rem}
+ #choices button.primary{min-height:2.38rem}
+ #choices button{font-size:.875rem}
+ #mainMenu h1{font-size:17vh}
+}
+@media(max-width:600px) and (orientation:landscape){
+ #world[data-stage=play] #musicToggle{padding:.1rem .75rem}
+ #world[data-stage=play] #score{display:none}
+}
+@media(max-width:365px){
+ #echoDeck #phrase #repeat span{display:none}
+ #place h2{font-size:1.08rem}
+ #hud #actions .action{padding:.45rem .63rem}
+ .introFoot button{font-size:.85rem}
+ #paused .crossroads button{font-size:.9rem;gap:.27rem}
+}
+/* The keyboard is the only musical pointer surface during a journey. */
+#world.playingKeys #hint{display:none}
+#world[data-stage=play] #echoDeck.expanded{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 2.75rem;
+ width:min(25.5rem,calc(100vw - 1.1rem));gap:.13rem .25rem;padding:.48rem .48rem .15rem;
+ background:linear-gradient(135deg,#172d29f5,#071f21ed);border:1px solid #ffe7b85e;border-radius:1.05rem;
+ pointer-events:auto;box-shadow:0 .35rem 1.6rem #0004;backdrop-filter:blur(12px)
+}
+#instrument{
+ display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.25rem;grid-column:1/-1;grid-row:1;
+ pointer-events:auto;touch-action:none;cursor:pointer;user-select:none
+}
+#echoDeck #instrument button{
+ display:flex;flex-direction:column;gap:.29rem;min-width:0;width:100%;min-height:3.6rem;
+ padding:.25rem 0 .35rem;justify-content:flex-end;touch-action:none;
+ font:500 .8rem Inter,sans-serif;font-variant-numeric:tabular-nums;
+ background:linear-gradient(#ecc17128,#f3db940e);border:1px solid #edc3744f;border-radius:.6rem;
+ color:#faeac6;transition:color .16s,box-shadow .22s
+}
+#echoDeck #instrument button:before{content:"";width:.26rem;height:var(--bar);background:#ffda86;border-radius:2rem;box-shadow:0 0 .6rem #fdb64a88}
+#echoDeck #instrument button:hover{border-color:#decd96bb}
+#echoDeck #instrument button.lit{background:#f7d794;color:#132822;box-shadow:0 0 1rem #fac15977}
+#echoDeck #instrument button.lit.reply{background:#a5ffec}
+#echoDeck #instrument button.lit:before{background:#795820;box-shadow:none}
+#echoDeck.expanded #musicToggle,#world[data-stage=play] #echoDeck.expanded #phrase{
+ background:none;box-shadow:none;border:none;backdrop-filter:none;border-radius:.45rem;min-width:0;
+}
+#echoDeck.expanded #musicToggle{grid-column:2;grid-row:2;padding:0 .6rem;gap:.33rem;color:#ffe4a6}
+#echoDeck.expanded #musicToggle:before{content:"";width:1px;height:1.25rem;background:#ffe9b740;margin-right:.36rem}
+#echoDeck.expanded #musicToggle i,#echoDeck.expanded #musicToggle svg{width:1.03rem;height:1.03rem}
+#world[data-stage=play] #echoDeck.expanded #phrase,#padHint{grid-column:1;grid-row:2;margin:0;padding:0;justify-content:space-around}
+#padHint{text-align:center;color:#e8eddb;font-size:.91rem;line-height:1.25;white-space:normal}
+#world[data-stage=play] #echoDeck.expanded #phrase button{min-width:2.45rem;min-height:2.7rem;gap:.31rem;padding:0 .32rem}
+#world[data-stage=play] #echoDeck.expanded #score{display:block;flex:1;max-width:5.1rem;min-width:0}
+#world[data-stage=play] #echoDeck.expanded #send:before{display:none}
+@media(min-width:671px) and (max-width:1480px){
+ #world.playingKeys #actions #dragon{position:absolute;right:0;bottom:3.5rem;white-space:nowrap}
+ #world.playingKeys #actions.atPier #dragon{bottom:6.85rem}
+}
+@media(max-width:1120px){
+ #world.playingKeys #actions kbd{display:none}
+ #world.playingKeys #actions .action{font-size:.88rem;padding:.48rem .81rem}
+}
+@media(min-width:671px) and (max-width:1070px), (max-width:1070px) and (orientation:landscape){
+ #world[data-stage=play] #echoDeck.expanded{width:min(39vw,23.3rem)}
+ #world[data-stage=play] #echoDeck.expanded #phrase :is(#repeat,#send) span{display:none}
+}
+@media(max-width:780px) and (orientation:landscape){
+ #world[data-stage=play] #echoDeck.expanded{width:max(13.6rem,36vw);padding:.28rem .29rem 0}
+ #world[data-stage=play] #echoDeck.expanded #instrument{gap:.14rem}
+ #world[data-stage=play] #echoDeck.expanded #instrument button{min-height:2.84rem;gap:.12rem;padding-bottom:.21rem;font-size:.73rem}
+ #world[data-stage=play] #echoDeck.expanded #score{display:none}
+ #world[data-stage=play] #echoDeck.expanded #musicToggle{padding:0 .12rem}
+ #world[data-stage=play] #echoDeck.expanded #padHint{font-size:.74rem}
+ #world.playingKeys #actions.atPier #dragon{right:0;bottom:6.72rem}
+ #world.playingKeys #actions .action{font-size:.86rem;padding:.47rem .54rem}
+ #world.playingKeys #actions .action i{display:none}
+}
+@media(max-width:625px) and (orientation:landscape){
+ #world[data-stage=play] #echoDeck.expanded{bottom:.55rem;left:48%;transform:translateX(-50%)}
+ #world.playingKeys #hud #actions .action,#world.playingKeys #reins{padding:.5rem;font-size:.77rem;gap:.1rem}
+ #world.playingKeys #hud #actions{gap:.15rem}
+ #world.playingKeys #hud #actions .action i,#world.playingKeys #reins i{display:none}
+}
+@media(max-width:410px) and (orientation:portrait){
+ #world[data-stage=play] #echoDeck.expanded #score{max-width:3.5rem}
+ #world[data-stage=play] #echoDeck.expanded #musicToggle{padding:0 .35rem}
+ #padHint{font-size:.82rem}
+}
+@media(max-width:365px){
+ #world[data-stage=play] #musicToggle{font-size:.81rem;gap:.4rem;padding:.1rem .63rem}
+ #world[data-stage=play] #echoDeck.expanded #score{max-width:2.7rem}
+ #world[data-stage=play] #echoDeck.expanded #send span{display:none}
+}
+@media(prefers-reduced-motion:reduce){#choices button.primary:hover{transform:none}}

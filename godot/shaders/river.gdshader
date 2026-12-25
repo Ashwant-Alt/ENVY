@@ -7,6 +7,17 @@ uniform float clock=.0;
 uniform float storm=.1;
 uniform float rain=.0;
 uniform float night=.0;
+uniform float song=.0;
+uniform vec4 echo0=vec4(0.,0.,-99.,0.);
+uniform vec4 echo1=vec4(0.,0.,-99.,0.);
+uniform vec4 echo2=vec4(0.,0.,-99.,0.);
+float touch_wave(vec4 beat,vec2 point){
+ float t=clock-beat.z;
+ float d=length(point-beat.xy)-t*5.43;
+ float crest=1.-smoothstep(.01,.31,abs(d));
+ float ripples=(.5+.5*cos(12.7*d))*(1.-smoothstep(.1,1.7,abs(d)));
+ return beat.w*(1.-smoothstep(.0,2.6,t))*(crest+.41*ripples);
+}
 uniform vec4 skiff=vec4(0.);
 uniform float reflection=.0;
 uniform float falls=.0;
@@ -49,6 +60,12 @@ void fragment(){
  float foam=smoothstep(.25,.52,wave.x+wave.y)*bank;
  ALBEDO=tint*(1.-fresnel*.45)+foam*.3;
  EMISSION=mix(reflected,sky_color,.19)*(.29+.37*fresnel)+vec3(.98,.82,.61)*sparkle*(1.-storm)*(1.-night)*.29+ring*.15;
+ if(falls<.5 && clock-echo0.z<2.6){
+   vec2 perturbed=p+wave*.06;
+   float rip=touch_wave(echo0,perturbed)+touch_wave(echo1,perturbed)+touch_wave(echo2,perturbed);
+   EMISSION+=rip*vec3(.17,.96,.86)*(.91+.32*wave.x);
+ }
+ EMISSION+=vec3(.05,.39,.43)*smoothstep(.23,.65,wave.x-wave.y)*song*.62;
  NORMAL=normalize(mat3(VIEW_MATRIX)*N);
  SPECULAR=.17;
  ROUGHNESS=.327+.22*storm;

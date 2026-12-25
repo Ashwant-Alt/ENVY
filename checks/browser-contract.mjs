@@ -9,13 +9,21 @@ const file=name=>new URL('../dist/'+name,import.meta.url);
 const html=readFileSync(file('index.html'),'utf8');
 const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'DOM ids must be unique');
-for(const name of ['game','controls','lite','runtime']){
+for(const name of ['game','controls','lite','runtime','music','starlight']){
  const js=readFileSync(file(name+'.js'),'utf8');
  for(const [,id] of js.matchAll(/(?:\$|getElementById)\('([\w-]+)'\)/g))
    assert(ids.includes(id),name+' refers to missing #'+id);
 }
 for(const [,src] of html.matchAll(/(?:src|href)="(?![?#]|https:|data:)([^"]+)"/g))
  assert(existsSync(file(src)),'Missing '+src);
+const coverURL=new URL(html.match(/property="og:image" content="([^"]+)"/)[1]);
+assert.equal(coverURL.origin,new URL(html.match(/rel="canonical" href="([^"]+)"/)[1]).origin);
+const cover=readFileSync(file(coverURL.pathname.slice(1)));
+assert.equal(cover.readUInt16BE(0),0xffd8);
+const marker=[0xc0,0xc1,0xc2].map(b=>cover.indexOf(Buffer.from([0xff,b]))).find(offset=>offset>=0);
+assert(marker,'missing JPEG dimensions');
+assert.equal(cover.readUInt16BE(marker+5),630);
+assert.equal(cover.readUInt16BE(marker+7),1200);
 for(const [name,size] of Object.entries(sizes)){
  const bytes=gunzipSync(readFileSync(file(name+'.bin')));
  assert.equal(bytes.length,size);
@@ -92,6 +100,57 @@ const callback=jobs.get(counter);
 callback(1000);callback(1010);jobs.clear();
 assert.equal(fired,1,'late callbacks cannot duplicate a frame');
 console.log('Verified Godot bridge, terrain hand-off and frame scheduling.');
+
+// OffscreenCanvas branch. A background renderer must receive the first valid
+// pose, accept a delayed ready signal and draw only one pose per request.
+let worker,actions=[],stopWorker;
+Object.assign(globalThis,{innerWidth:1280,innerHeight:720,addEventListener(){},removeEventListener(){}});
+document.addEventListener=()=>{};document.removeEventListener=()=>{};
+globalThis.OffscreenCanvas=class {};
+globalThis.Worker=class {
+ constructor(uri){assert(uri.pathname.endsWith('/valley-worker.js'));worker=this}
+ postMessage(msg){actions.push(msg)}
+ emit(type,data){this.onmessage({data:{type,data}})}
+ terminate(){stopWorker=true}
+};
+const offscreen=new OffscreenCanvas();
+canvas.transferControlToOffscreen=()=>offscreen;
+loaded='';
+let confirmFallback;
+const fallbackReady=new Promise(resolve=>{confirmFallback=resolve});
+await launch({...callbacks,requested:new Promise(()=>{}),ready:mode=>{
+  callbacks.ready(mode);
+  if(mode!=='godot')confirmFallback();
+}});
+assert.equal(loaded,'');
+assert.equal(actions[0].canvas,offscreen);
+assert.equal(actions[0].view.width,1280);
+assert.equal(actions[0].sizes,sizes);
+assert.equal(JSON.parse(actions[0].pose).horse,true);
+worker.emit('progress',.89);assert.equal(progress,.89);
+worker.emit('ready','[[2,1,0.4]]');
+assert.deepEqual(sent,[[2,1,.4]]);
+worker.emit('frame');
+assert.equal(loaded,'godot');
+assert.equal(actions.length,2);
+assert.equal(actions[1].type,'pose');
+assert.equal(JSON.parse(actions[1].pose).active,true);
+let swapped=false;
+canvas.cloneNode=()=>({dataset:{},getContext:canvas.getContext});
+canvas.replaceWith=()=>{swapped=true};
+worker.emit('failed','simulated loss of graphics context');
+await fallbackReady;
+assert(swapped&&stopWorker);
+assert.equal(loaded,'webgl');
+worker.emit('ready','[]');
+assert.equal(loaded,'webgl','a late response cannot replace a working fallback');
+// Leave the synthetic page hidden so the timed frame fallback goes idle.
+document.hidden=true;
+assert.equal(programs,3,'the fallback initializes once');
+programs=0;linked=0;
+delete globalThis.Worker;delete globalThis.OffscreenCanvas;
+jobs.clear();
+console.log('Verified worker start, pose transfer, canvas replacement and context loss recovery.');
 
 function poses(draw){
  const s=createJourney(0);

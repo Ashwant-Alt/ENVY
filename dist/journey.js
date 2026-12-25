@@ -1,7 +1,7 @@
 import {clamp,mix,river,road,blocked,travelHeight,sheltered,occlusion} from './world.js';
 import {inputs,approachHeading,facing} from './movement.js';
 import {row} from './river.js';
-import {guide,stopRide} from './scenic.js';
+import {guide,stopRide,flightPoint} from './scenic.js';
 import {locations} from './locations.js';
 
 const lerp=(a,b,x)=>mix(a,b,1-Math.exp(-x));
@@ -12,7 +12,7 @@ export function cycle(t){
     rain:smooth(15,44,t)*(1-smooth(88,131,t)),phase:t<17?0:t<93?1:t<137?2:3};
 }
 export function locationAt(x,z,flight){
-  if(flight)return ['Above Willowbank','Find open ground to land.'];
+  if(flight)return ['Above Willowbank','The river bends around the village below.'];
   const closest=locations.map(q=>[Math.hypot(x-q.x,z-q.z),q]).sort((a,b)=>a[0]-b[0])[0];
   if(closest[0]<8.7)return [closest[1].name,closest[1].tip];
   if(Math.abs(z+43)<3.2&&Math.abs(x-river(-43))<15)return ['Covered Bridge','Pause under the roof to hear the rain soften.'];
@@ -26,7 +26,7 @@ export function locationAt(x,z,flight){
 }
 export function createJourney(idx=0){
   const s={time:0,cycle:158,heading:0,yaw:0,tilt:0,alt:0,dx:0,dz:0,speed:0,horse:true,flight:false,third:true,boat:false,mooring:0,paddle:0,
-    storm:.1,wet:.58,rain:0,flash:0,gait:0,power:0,shelter:0,zoom:.96,night:0,dusk:0,noon:0,unlocked:false,
+    storm:.1,wet:.58,rain:0,flash:0,gait:0,power:0,shelter:0,zoom:.96,night:0,dusk:0,noon:0,unlocked:true,
     gx:0,gy:0,gz:0,capture:0,phase:3,quality:'balanced',spirit:true,active:false,paused:false,photo:false};
   travel(s,idx);return s;
 }
@@ -46,7 +46,6 @@ export function changeMount(s,dragon=false){
   }
   if(s.alt>.6)return 'Landing';
   if(dragon){
-    if(!s.unlocked)return 'Meet the river dragon at Dragon Lookout';
     s.horse=false;s.flight=true;s.third=true;return 'Gliding over Willowbank';
   }
   s.horse=!s.horse;
@@ -58,10 +57,12 @@ export function atmosphere(s,options,dt){
   const storm=auto?W.dark:rain?1:weather==='mist'?.54:.025;
   s.phase=auto?W.phase:rain?1:weather==='mist'?4:3;
   const t=day==='cycle'?.5+.5*Math.sin(s.time*.012-1.37):0;
-  const night=day==='cycle'?smooth(.74,.98,t):+(day==='night');
-  const dusk=day==='cycle'?smooth(.32,.68,t)*(1-night):+(day==='dusk');
+  const music=options.musicSky!==false?s.resonance||0:0;
+  const night=day==='cycle'?smooth(.74,.98,t):day==='gold'?smooth(.28,.93,music)*.91:+(day==='night');
+  const dusk=day==='cycle'?smooth(.32,.68,t)*(1-night):day==='gold'?smooth(.07,.42,music)*(1-night):+(day==='dusk');
   const noon=day==='cycle'?1-smooth(.02,.31,t):+(day==='noon');
-  for(const [key,value] of Object.entries({rain,storm,night,dusk,noon,mist:+(weather==='mist')}))
+  const opening=auto?1-music*.86:1;
+  for(const [key,value] of Object.entries({rain:rain*opening,storm:storm*opening,night,dusk,noon,mist:+(weather==='mist')}))
     s[key]=lerp(s[key]||0,value,dt*(key==='rain'?1.3:.96));
   s.wet=lerp(s.wet,s.rain,dt*(rain>.24?.21:.025));
   s.shelter=lerp(s.shelter,!s.flight&&(s.boat?Math.abs(s.z+43)<2.7:sheltered(s.x,s.z))?1:0,dt*5);
@@ -74,6 +75,7 @@ export function updateCamera(s,dt,sway){
   const target=s.y+height-(s.third?.13:0);
   const underArch=s.boat&&Math.abs(s.z+43)<12;
   let reach=s.third?(s.boat?7.16:fly?9.15:s.horse?6.13:4.72):0;
+  if(fly&&s.third)reach+=clamp(1-(s.aspect??1.5),0,.68)*7.3;
   if(underArch)reach*=smooth(4.91,12,Math.abs(s.z+43));
   const elevation=clamp((s.boat?.329:fly?.336:s.horse?.19:.23)-s.tilt*.74,-.65,1.17);
   const dx=-sin*Math.cos(elevation),dz=cos*Math.cos(elevation),dy=Math.sin(elevation);
@@ -143,6 +145,7 @@ function overland(s,input,dt){
   if(Math.hypot(s.x+24,s.z+62)<8.5)s.unlocked=true;
   const H=travelHeight(s.x,s.z),targetAlt=fly?11.7+Math.sin(s.time*.74)*.48:0;
   s.alt=lerp(s.alt,targetAlt,dt*(fly?1.65:2.25));if(s.alt<.015)s.alt=0;
+  if(s.cruise==='fly')s.alt=Math.max(10,flightPoint(s.curve)[2]+Math.sin(s.time*.72)*.31-H);
   s.y=H+s.alt;
   s.gait=(s.gait+dt*(s.horse?Math.min(14.4,s.speed*1.52+1.1):Math.min(13.3,s.speed*3.55)))%(2*Math.PI);
   s.power=lerp(s.power,Math.min(1,s.speed/(s.horse?5.7:2.32)),dt*7.5);

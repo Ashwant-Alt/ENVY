@@ -17,7 +17,35 @@ export class Atmosphere {
   this.river=this.loop('pink','bandpass',490,.54,true);this.roll=this.loop('pink','bandpass',180,.74);
   this.drips=this.loop('white','highpass',4900);
   this.musicGain=c.createGain();this.musicGain.gain.value=0;this.musicGain.connect(this.master);
+  // The playable strings are audible on the title screen as well as in 3D.
+  // Their short, filtered reflections are separate from the background music.
+  this.strings=c.createGain();this.strings.connect(limiter);
+  this.strings.gain.value=this.mute?0:.78;
+  const chamber=c.createBiquadFilter();chamber.type='lowpass';chamber.frequency.value=2300;
+  const delay=c.createDelay(.7),feedback=c.createGain();delay.delayTime.value=.368;feedback.gain.value=.21;
+  this.strings.connect(delay).connect(chamber).connect(feedback);
+  feedback.connect(delay);feedback.connect(limiter);
  }
+ pluck({frequency,pan,band},reply=false){
+  if(!this.strings||this.mute)return;
+  const c=this.context,t=c.currentTime+.004;
+  const placement=c.createStereoPanner?.();
+  if(placement){placement.pan.value=pan;placement.connect(this.strings)}
+  const root=reply?frequency*.5:frequency;
+  const peak=(reply?.049:.117)*(root>780?.68:1);
+  const voices=[[1,1,1.85],[2.002,.29,1.15],[3.006,.115,.47],[4.018,band===2?.08:.036,.23],[.5,band===0?.37:.13,1.12]];
+  for(const [ratio,level,seconds] of voices){
+   const osc=c.createOscillator(),amp=c.createGain();
+   const hz=root*ratio,end=t+seconds*(reply?1.34:1);
+   osc.frequency.setValueAtTime(hz*1.003,t);
+   osc.frequency.exponentialRampToValueAtTime(hz,t+.04);
+   amp.gain.setValueAtTime(.00001,t);
+   amp.gain.exponentialRampToValueAtTime(peak*level,t+(reply?.035:.009));
+   amp.gain.exponentialRampToValueAtTime(.00001,end);
+   osc.connect(amp).connect(placement||this.strings);osc.start(t);osc.stop(end+.01);
+  }
+ }
+ listen(on){if(this.strings)this.set(this.strings.gain,on&&!this.mute?.78:0,.025)}
  loop(kind, type,frequency,Q=.58,pan=false){const c=this.context;const source=c.createBufferSource();source.buffer=this.buffers[kind];source.loop=true;const filter=c.createBiquadFilter();filter.type=type;filter.frequency.value=frequency;filter.Q.value=Q;const g=c.createGain();g.gain.value=0;source.connect(filter).connect(g);let p=null;if(pan&&c.createStereoPanner){p=c.createStereoPanner();g.connect(p).connect(this.master);}else g.connect(this.master);source.start(0,Math.random()*3);return {filter,g,p};}
  set(g,v,d=.40){if(this.context)g.setTargetAtTime(v,this.context.currentTime,d);}
  update({rain,wind,shelter,river,pan,speed,bike,wet,running}){

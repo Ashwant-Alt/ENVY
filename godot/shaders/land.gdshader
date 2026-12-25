@@ -13,6 +13,15 @@ uniform float wetness = .5;
 uniform float rain = 0.;
 uniform float night = 0.;
 uniform float clock = 0.;
+uniform vec4 echo0=vec4(0.,0.,-99.,0.);
+uniform vec4 echo1=vec4(0.,0.,-99.,0.);
+uniform vec4 echo2=vec4(0.,0.,-99.,0.);
+float touch_wave(vec4 beat,vec2 point){
+ float t=clock-beat.z;
+ float d=length(point-beat.xy);
+ float ring=abs(d-t*6.);
+ return beat.w*(1.-smoothstep(.0,2.6,t))*(1.-smoothstep(.02,.32+t*.6,ring));
+}
 varying vec3 world;
 float hash(vec2 p) {
  vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
@@ -72,6 +81,10 @@ void fragment(){
  EMISSION+=vec3(.057,.064,.076)*snow*(1.-night*.85);
  ALBEDO=base*(1.-.16*wetness-water*.43)*.885*shade;
  EMISSION*=shade;
+ if(clock-echo0.z<2.6){
+   float rip=touch_wave(echo0,p)+touch_wave(echo1,p)+touch_wave(echo2,p);
+   EMISSION+=vec3(1.,.68,.22)*rip*(.25+.76*scatter)*(.45+.55*night);
+ }
  ROUGHNESS=clamp(.91-.32*wetness-.48*water,.12,1.);
  SPECULAR=.11+.46*water;
 }

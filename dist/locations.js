@@ -1,9 +1,9 @@
 export const locations=[
- {name:'Willow Ridge',x:-22.8,z:51.3,yaw:.682,heading:.027,pitch:.059,horse:true,icon:'ridge',tip:'Ride downhill toward the village and the river.'},
+ {name:'Willow Ridge',x:-22.8,z:51.3,yaw:.682,heading:.027,pitch:.059,horse:true,icon:'ridge',tip:'The village sits just beyond the hillside.'},
  {name:'Willowbank Square',x:.6,z:25.4,yaw:.055,pitch:-.055,icon:'town',tip:'Follow Lantern Lane north to the covered bridge.'},
  {name:'Covered Bridge',x:20.2,z:-43,yaw:1.55,pitch:.044,icon:'bridge',tip:'Cross the river or shelter under the timber roof.'},
  {name:'The Boathouse',x:18,z:-78,yaw:1.34,pitch:-.04,icon:'boat',tip:'Take the skiff downstream beneath the high arch.'},
- {name:'Dragon Lookout',x:-24.8,z:-56.9,yaw:.18,pitch:-.04,icon:'wing',tip:'Meet the river dragon here to unlock flight.'},
+ {name:'Dragon Lookout',x:-24.8,z:-56.9,yaw:.18,pitch:-.04,icon:'wing',tip:'Look for the river dragon among the trees.'},
  {name:'Sporelight Bluffs',x:49.6,z:-54.8,yaw:.715,pitch:.053,icon:'shroom',tip:'Follow the lanterns uphill under the giant caps.'},
  {name:'Lantern Falls',x:62.1,z:-84.5,yaw:.633,pitch:.384,icon:'falls',tip:'Look for drifting lights above the cascade.'},
  {name:'Windmill Meadow',x:-34.8,z:-1.5,yaw:-.54,pitch:.395,icon:'mill',tip:'A hilltop mill overlooks the wildflower meadow.'}

@@ -9,6 +9,7 @@ var dragon
 var traveler
 var people=preload("res://neighbours.gd").new()
 var air=preload("res://life.gd").new()
+var echoes=preload("res://echoes.gd").new()
 var env=Lights.new()
 var eye=Camera3D.new()
 var valley
@@ -34,6 +35,7 @@ func _ready():
 	add_child(eye)
 	eye.current=true
 	env.build(self,valley,eye,data)
+	echoes.build(self,env)
 	horse=preload("res://mount.gd").new(valley.get_meta("materials"))
 	horse.build(self)
 	traveler=preload("res://traveler.gd").new(valley.get_meta("materials"))
@@ -72,6 +74,7 @@ func _process(delta):
 	var aspect=float(get_viewport().size.x)/maxi(1,get_viewport().size.y)
 	eye.fov=rad_to_deg(s.zoom)+clampf(1.22-aspect,0.,.85)*15.7
 	env.update(s,delta)
+	echoes.update(s,eye)
 	air.step(s)
 	people.step(s)
 	horse.animate(s,Vector3(s.x,s.y,s.z),s.gait)

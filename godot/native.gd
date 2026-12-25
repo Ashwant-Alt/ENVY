@@ -9,7 +9,9 @@ var s={"time":0.,"x":0.,"y":0.,"z":0.,"cx":0.,"cy":5.,"cz":10.,"yaw":0.,"pitch":
 "heading":0.,"quality":"balanced","active":true,"paused":false,"photo":false,"flight":false,
 "horse":true,"third":true,"hidePlayer":false,"night":0.,"noon":0.,"dusk":0.,"storm":.1,"wet":.48,
 "rain":0.,"gait":0.,"power":0.,"speed":0.,"flash":0.,"shelter":0.,"capture":0.,"zoom":.96,
-"boat":false,"paddle":0.,"mooring":0.,"spirit":true,"gx":0.,"gy":0.,"gz":0.,"alt":0.,"unlocked":false}
+"boat":false,"paddle":0.,"mooring":0.,"spirit":true,"gx":0.,"gy":0.,"gz":0.,"alt":0.,"unlocked":true,
+"chimes":[],"resonance":0.}
+var notes: Array = []
 var tilt=-.11
 var goal_rain=0.
 func _init(layout,colliders):
@@ -30,7 +32,13 @@ func move_to(i):
 	s.alt=0.
 	if i==4:s.unlocked=true
 func handle(event):
-	if event is InputEventMouseButton:drag=event.pressed
+	if event is InputEventMouseButton:
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			drag=event.pressed
+		# Only an explicit right-click releases a lantern in the native preview.
+		if event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
+			var view: Vector2 = Engine.get_main_loop().root.get_visible_rect().size
+			notes.append([event.position.x/view.x,event.position.y/view.y,false])
 	if event is InputEventMouseMotion and drag:
 		s.yaw+=event.relative.x*.0042
 		tilt=clampf(tilt-event.relative.y*.0038,-.96,.64)
@@ -67,6 +75,9 @@ func clear_at(x,z):
 	return true
 func step(dt):
 	if s.paused:return s
+	s.chimes=notes
+	s.resonance=clampf(s.resonance-dt*.079+notes.size()*.28,0.,1.)
+	notes=[]
 	s.time+=dt
 	var f=Input.get_axis("ui_down","ui_up")+float(Input.is_key_pressed(KEY_W))-float(Input.is_key_pressed(KEY_S))
 	var r=Input.get_axis("ui_left","ui_right")+float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A))
