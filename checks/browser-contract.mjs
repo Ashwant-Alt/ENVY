@@ -9,7 +9,7 @@ const file=name=>new URL('../dist/'+name,import.meta.url);
 const html=readFileSync(file('index.html'),'utf8');
 const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'DOM ids must be unique');
-for(const name of ['game','controls','lite','runtime','music','starlight']){
+for(const name of ['game','controls','lite','runtime','music','starlight','performance','frame-meter']){
  const js=readFileSync(file(name+'.js'),'utf8');
  for(const [,id] of js.matchAll(/(?:\$|getElementById)\('([\w-]+)'\)/g))
    assert(ids.includes(id),name+' refers to missing #'+id);
@@ -83,6 +83,7 @@ globalThis.Engine=class {
    assert.deepEqual(args.slice(0,2),['--main-pack','runtime/envy.pck']);
    assert.equal(this.cfg.executable,'runtime/envy');
    assert.equal(this.cfg.canvas,canvas);
+   assert.equal(this.cfg.canvasResizePolicy,0,'Godot must use the bounded drawing surface');
    assert.deepEqual(this.cfg.fileSizes,sizes);
    this.cfg.onProgress(1,2);
    EnvyBridge.ready('[[1,2,0.3]]');
@@ -110,26 +111,30 @@ globalThis.OffscreenCanvas=class {};
 globalThis.Worker=class {
  constructor(uri){assert(uri.pathname.endsWith('/valley-worker.js'));worker=this}
  postMessage(msg){actions.push(msg)}
- emit(type,data){this.onmessage({data:{type,data}})}
+ emit(type,data){this.onmessage?.({data:{type,data}})}
  terminate(){stopWorker=true}
 };
 const offscreen=new OffscreenCanvas();
 canvas.transferControlToOffscreen=()=>offscreen;
 loaded='';
-let confirmFallback;
+let confirmFallback,chooseLite,issue,presented;
 const fallbackReady=new Promise(resolve=>{confirmFallback=resolve});
-await launch({...callbacks,requested:new Promise(()=>{}),ready:mode=>{
+await launch({...callbacks,requested:new Promise(()=>{}),offerLite:fn=>{chooseLite=fn},notice:value=>{issue=value},presented:id=>{presented=id},ready:mode=>{
   callbacks.ready(mode);
   if(mode!=='godot')confirmFallback();
 }});
 assert.equal(loaded,'');
 assert.equal(actions[0].canvas,offscreen);
 assert.equal(actions[0].view.width,1280);
+assert.equal(actions[0].view.pixelsX,1200);
+assert.equal(actions[0].view.pixelsY,675);
 assert.equal(actions[0].sizes,sizes);
 assert.equal(JSON.parse(actions[0].pose).horse,true);
 worker.emit('progress',.89);assert.equal(progress,.89);
 worker.emit('ready','[[2,1,0.4]]');
 assert.deepEqual(sent,[[2,1,.4]]);
+worker.emit('presented',3);
+assert.equal(presented,3);
 worker.emit('frame');
 assert.equal(loaded,'godot');
 assert.equal(actions.length,2);
@@ -138,19 +143,44 @@ assert.equal(JSON.parse(actions[1].pose).active,true);
 let swapped=false;
 canvas.cloneNode=()=>({dataset:{},getContext:canvas.getContext});
 canvas.replaceWith=()=>{swapped=true};
+const stale=worker.onmessage;
 worker.emit('failed','simulated loss of graphics context');
+assert.equal(issue,'lost');
+assert.equal(programs,0,'a renderer error must not quietly open Lite');
+await chooseLite();
 await fallbackReady;
 assert(swapped&&stopWorker);
 assert.equal(loaded,'webgl');
-worker.emit('ready','[]');
+stale({data:{type:'ready',data:'[]'}});
 assert.equal(loaded,'webgl','a late response cannot replace a working fallback');
 // Leave the synthetic page hidden so the timed frame fallback goes idle.
 document.hidden=true;
 assert.equal(programs,3,'the fallback initializes once');
 programs=0;linked=0;
-delete globalThis.Worker;delete globalThis.OffscreenCanvas;
 jobs.clear();
-console.log('Verified worker start, pose transfer, canvas replacement and context loss recovery.');
+console.log('Verified worker start, pose transfer, canvas replacement and explicit context loss recovery.');
+
+// A blocked worker should try the same Godot build in the page first.
+let directReady;
+const recovered=new Promise(resolve=>{directReady=resolve});
+const originalCanvas=canvas;
+canvas.cloneNode=()=>originalCanvas;
+loaded='';
+await launch({...callbacks,notice:v=>{issue=v},ready:mode=>{callbacks.ready(mode);directReady()}});
+worker.emit('failed','worker cannot create a WebGL2 surface');
+await recovered;
+assert.equal(issue,'retry');
+assert.equal(loaded,'godot');
+assert.equal(programs,0);
+delete globalThis.Worker;delete globalThis.OffscreenCanvas;
+const oldCreate=document.createElement;
+document.createElement=()=>({getContext:()=>null});
+loaded='';
+await launch({...callbacks,notice:v=>{issue=v}});
+assert.equal(issue,'unsupported');
+assert.equal(loaded,'','unsupported devices choose what to open');
+document.createElement=oldCreate;
+console.log('Verified direct Godot retry and the unsupported-browser choice.');
 
 function poses(draw){
  const s=createJourney(0);

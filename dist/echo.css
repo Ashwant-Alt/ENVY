@@ -285,3 +285,15 @@ html{height:100%;height:100dvh}
  #world[data-stage=play] #echoDeck.expanded #send span{display:none}
 }
 @media(prefers-reduced-motion:reduce){#choices button.primary:hover{transform:none}}
+#engineLabel{margin:.7rem 0 .15rem}
+#display #qualityNote{margin:0 0 .9rem;font-size:.86rem;color:var(--pale)}
+#loading .loadActions{flex-wrap:wrap;gap:.28rem 1.1rem;align-items:center}
+#loading #liteLink,#loading #retryLoad{display:inline-flex;align-items:center;justify-content:center}
+#loading #liteLink{color:var(--cream);text-decoration:underline;text-underline-offset:.24em}
+@media(max-height:460px){
+ #loading .crest{display:none}
+ #loading .loadActions{gap:0 .84rem}
+ #loading .loadActions>*{min-height:2.1rem;font-size:.85rem}
+ #loading .waitNote{font-size:.89rem;line-height:1.3}
+}
+#returnGodot{display:flex;align-items:center;justify-content:center;padding:.3rem 1.2rem}

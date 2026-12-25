@@ -62,9 +62,6 @@ func build(parent):
 			var steep=smoothstep(13.,39.,h)*smoothstep(7.,50.,dist)
 			var c=Color(lane,coast,steep)
 			m.vertex(Vector3(x,h,z),Vector3.UP,Vector2(x,z)*.1,c)
-			if i+1<nx and j+1<nz:
-				var a=i+nx*j
-				m.current.tris.append_array([a,a+1,a+nx,a+1,a+nx+1,a+nx])
 	for j in range(1,nz-1):
 		for i in range(1,nx-1):
 			var n=i+j*nx
@@ -77,9 +74,9 @@ func build(parent):
 				m.current.col[n]=tint
 	cols=nx
 	earth_builder=m
-	earth=m.place(parent,"Terrain")
-	earth.layers=8
-	earth.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	earth=Node3D.new()
+	earth.name="Terrain"
+	parent.add_child(earth)
 	var river=G.new(mats)
 	river.use("river")
 	for j in range(231):
@@ -227,7 +224,27 @@ func ambient(data,trunks):
 	shade_ground(18,-79,2.9,2.9,1.23,.56)
 	shade_ground(-8.6,19.6,.82,.82,1.52,.6)
 	shade_ground(-24,-62,1.63,1.63,2.2,.64)
-	earth.mesh=earth_builder.mesh()
+	# Split after computing the original shared normals and contact shade.
+	# An entire mountain behind the camera now costs no vertex processing.
+	var source=earth_builder.current
+	var rows=int(source.pos.size()/cols)
+	for z0 in range(0,rows-1,51):
+		for x0 in range(0,cols-1,49):
+			var x1=mini(x0+49,cols-1)
+			var z1=mini(z0+51,rows-1)
+			var stride=x1-x0+1
+			var chunk=G.new(mats)
+			chunk.use("terrain")
+			for z in range(z0,z1+1):
+				for x in range(x0,x1+1):
+					var i=x+z*cols
+					chunk.vertex(source.pos[i],source.nrm[i],source.uv[i],source.col[i])
+					if x<x1 and z<z1:
+						var a=x-x0+(z-z0)*stride
+						chunk.current.tris.append_array([a,a+1,a+stride,a+1,a+stride+1,a+stride])
+			var tile=chunk.place(earth,"Tile_%d_%d"%[x0,z0])
+			tile.layers=8
+			tile.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	earth_builder=null
 
 func runoff(lip: Vector3,t: float,index: int,side: float) -> Vector3:

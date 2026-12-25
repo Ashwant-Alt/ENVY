@@ -18,6 +18,7 @@ var bridge
 var previous_capture=0
 var pose
 var warmup=true
+var opening_trip=0
 
 func _ready():
 	data=JSON.parse_string(FileAccess.get_file_as_string("res://layout.json"))
@@ -85,6 +86,9 @@ func _process(delta):
 	if warmup:
 		warmup=false
 		if bridge!=null:finish_startup()
+	if bridge!=null and s.get("opening",0)>0 and opening_trip!=s.opening:
+		opening_trip=s.opening
+		finish_opening(opening_trip)
 	if s.capture>previous_capture and OS.has_feature("web"):
 		previous_capture=s.capture
 		save_photo()
@@ -92,6 +96,13 @@ func _process(delta):
 func finish_startup():
 	await RenderingServer.frame_post_draw
 	bridge.ready(JSON.stringify(valley.get_meta("trunks")))
+
+func finish_opening(id):
+	# The initial engine warmup is a different view. Wait through the first
+	# swap and any material compilation for the chosen ride before revealing it.
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	if opening_trip==id:bridge.presented(id)
 
 func save_photo():
 	await RenderingServer.frame_post_draw

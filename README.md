@@ -25,7 +25,9 @@ On Windows, double-click **Play ENVY.cmd**. Keep the small server window open un
 
 On any platform with Node.js 22+, run `node tools/serve.mjs` in this folder and open [the local game](http://127.0.0.1:47221/). No package installation or internet connection is needed to play. Opening the HTML file directly bypasses the local server and can block module and engine loading.
 
-Use a WebGL 2 browser for the full landscape, moving wildlife, market and water reflections. Graphics can be changed in Settings under Display. The lightweight renderer simplifies the world for older devices. For troubleshooting, use the [lightweight](http://127.0.0.1:47221/?lite=1) or [compatibility](http://127.0.0.1:47221/?compat=1) links while the development server is running. The Windows launcher uses port 47222 when available.
+The [public game](https://after-the-rain.workspace-313290.chatgpt.site/) opens the Godot 3D valley in a WebGL 2 browser. Check the renderer at the top of the pause menu. **Settings → Display** offers **Auto** for changing conditions, **Smooth** to reduce graphics work and **Crisp** for powerful devices. All three use the same landscape, characters and journeys. The older Balanced setting maps to Auto.
+
+On a slow connection, wait for Godot to finish preparing your ride. Lightweight mode is a separate choice with simpler models. If you selected it, pause and choose **Open Godot 3D** to reload the enhanced game. For local troubleshooting, use the [lightweight](http://127.0.0.1:47221/?lite=1) or [compatibility](http://127.0.0.1:47221/?compat=1) links while the development server is running. The Windows launcher uses port 47222 when available.
 
 ## First trip
 
@@ -52,6 +54,7 @@ Import `godot/project.godot` in Godot 4.8. The baked environment is included as 
 
 - `dist/echo.js` defines the pitch map, timing and link format. `dist/music.js` handles the gestures, playback and sharing. `dist/starlight.js` draws the floating lights and score cards.
 - `dist/runtime.js` starts Godot in a dedicated worker on browsers supporting OffscreenCanvas. The UI remains responsive while the engine prepares the scene. Use `?direct=1` to test main-thread rendering or `?lite=1` to skip the engine download.
+- `dist/performance.js` limits drawing resolution independently of the menu. Sustained slow frames reduce detail, and a longer period of stable frames can restore it. The browser passes a level from 0 to 4 into `godot/lighting.gd`. A slow download or slow frame rate never selects a different renderer.
 - `godot/echoes.gd` creates the 3D lanterns and sends the most recent wave positions to the river and land shaders.
 - `godot/valley.gd` reads one gameplay state per frame. Desktop preview input is in `godot/native.gd`.
 - `dist/journey.js`, `dist/scenic.js` and `dist/river.js` contain the browser simulation. Coordinates in `dist/locations.js` generate `godot/layout.json`.
@@ -69,12 +72,16 @@ node checks/world.mjs
 node checks/music.mjs
 node checks/camera.mjs
 node checks/browser-contract.mjs
+node checks/performance.mjs
 godot --headless --path godot --import
 godot --headless --path godot --script ../checks/render.gd
+godot --headless --path godot --script ../checks/performance.gd
 godot --headless --path godot --script ../checks/echo-visual.gd
 node checks/journey.mjs
 godot --path godot --resolution 1280x720 --script ../checks/ride.gd
 ```
+
+For repeatable comparisons, open [local diagnostics](http://127.0.0.1:47221/?diagnostics=1), select the same route and keep the tab visible. The game canvas reports its renderer, detail tier and recent five-second intervals in `data-renderer`, `data-tier` and `data-windows`. Timings measure requests for game frames, skip the opening 1.5 seconds of motion and exclude menus and photo mode. They stay on the device. Running `checks/performance.gd` with a graphics driver also records render counts and saves comparison images under `.build/performance`.
 
 The browser contract check verifies the actual compressed files and uses test doubles for the browser drawing APIs. A browser playthrough is still needed to judge graphics and responsiveness.
 

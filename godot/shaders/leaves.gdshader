@@ -17,13 +17,15 @@ void vertex(){
  vec3 move=vec3(sway,.11,.33*sway)*(.35+wind)*amount;
  if(grass>.5){
    vec2 away=world.xz-rider.xz;
-   vec2 path=rider.xz-CAMERA_POSITION_WORLD.xz;
-   float ahead=clamp(dot(away+path,path)/max(.001,dot(path,path)),0.,1.);
-   vec2 near_path=away+(1.-ahead)*path;
-   float brush=(1.-smoothstep(.21,1.16,length(near_path)))*(1.-smoothstep(.4,2.9,abs(world.y-mix(CAMERA_POSITION_WORLD.y,rider.y,ahead))));
-   float press=max(brush,1.-smoothstep(.18,1.08,length(away)));
-   move.xz+=clamp(mix(away,near_path,brush),vec2(-.66),vec2(.66))*press*.72;
-   move.y-=press*.30;
+   if(dot(away,away)<256.){
+     vec2 path=rider.xz-CAMERA_POSITION_WORLD.xz;
+     float ahead=clamp(dot(away+path,path)/max(.001,dot(path,path)),0.,1.);
+     vec2 near_path=away+(1.-ahead)*path;
+     float brush=(1.-smoothstep(.21,1.16,length(near_path)))*(1.-smoothstep(.4,2.9,abs(world.y-mix(CAMERA_POSITION_WORLD.y,rider.y,ahead))));
+     float press=max(brush,1.-smoothstep(.18,1.08,length(away)));
+     move.xz+=clamp(mix(away,near_path,brush),vec2(-.66),vec2(.66))*press*.72;
+     move.y-=press*.30;
+   }
  }
  VERTEX+=transpose(mat3(MODEL_MATRIX))*move*mix(.26,1.,height)/max(.06,dot(MODEL_MATRIX[1].xyz,MODEL_MATRIX[1].xyz));
  float dist=distance(world,CAMERA_POSITION_WORLD);

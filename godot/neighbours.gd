@@ -162,13 +162,16 @@ func hind(x,z,yaw,i):
 	deer.append([body,neck,head,tail,x,z,i])
 
 func step(s):
+	var detail=clampi(int(s.get("detail",3)),0,4)
+	var range_people=[25.,34.,45.,62.,68.][detail]
+	var range_deer=[21.,30.,40.,51.,55.][detail]
 	var t=s.time
 	var player=Vector3(s.x,s.y,s.z)
 	for person in residents:
 		var body=person[0]
 		var i=person[7]
 		var d=body.position.distance_to(player)
-		body.visible=d<62. and not (s.night>.79 and i>=3)
+		body.visible=d<range_people and not (s.night>.79 and i>=3)
 		if not body.visible:continue
 		var phase=t*1.34+i*3.21
 		var glance=body.basis.inverse()*(player-body.position)
@@ -197,7 +200,7 @@ func step(s):
 	for q in deer:
 		var body=q[0]
 		var d=body.position.distance_to(player)
-		body.visible=d<51.
+		body.visible=d<range_deer
 		if not body.visible:continue
 		var phase=t+q[6]*2.379
 		var graze=smoothstep(4.,8.9,d)*smoothstep(-.56,.049,cos(phase*.584))

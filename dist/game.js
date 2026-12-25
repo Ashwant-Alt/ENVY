@@ -3,16 +3,18 @@ import {Atmosphere} from './sound.js';
 import {valleyMap,u,v} from './map.js';
 import {drawIcons,setIcon,icon} from './icons.js';
 import {locations} from './locations.js';
-import {advance,createJourney,travel,changeMount,locationAt,atmosphere} from './journey.js';
+import {advance,createJourney,travel,changeMount,locationAt,atmosphere,updateCamera} from './journey.js';
 import {toggleBoat,dockInReach,closestDock} from './river.js';
 import {controls} from './controls.js';
 import {launch} from './runtime.js';
+import {frameMeter} from './frame-meter.js';
 import {startRide,stopRide,launchFlight,launchDrift} from './scenic.js';
 import {music,invitation} from './music.js';
 
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
 const diagnostic=query.get('diagnostics')==='1';
+const measure=diagnostic?frameMeter():null;
 const prefsKey='willowbank-v1',saveKey='envy-trail-2';
 function read(key){try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{return {}}}
 function write(key,o){try{localStorage.setItem(key,JSON.stringify(o))}catch{}}
@@ -24,7 +26,7 @@ let s=createJourney(),ready=false,pending=false,selected=0,goal=null,controlsSta
 let stepAt=0,thunderAt=17,thunderCue=-1,birdAt=4,tickNote=0,beat=0,lastPlace='',noteUntil=0,lastCheck=-1,phase='',mountState='',hintUntil=10,progress=0;
 let startSpot=0,tripMode='ride',hiddenHUD=false,pressAt=null,performer=null;
 let queuedMode='walk',sharedEntry=!!invitation?.notes.length,fromPause=false;
-let trip=0,quickStart=null;
+let trip=0,openLite=null,loadIssue='',nextHUD=0,nextMix=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function stage(name){
   $('world').dataset.stage=name;
@@ -52,12 +54,20 @@ function setOptions(values){
   }
   sync();
 }
+function graphicsInfo(){
+  const mode=$('world').dataset.engine;
+  const lite=mode==='webgl'||mode==='canvas';
+  $('engineLabel').textContent=lite?'Lightweight version':loadIssue==='unsupported'?'Godot unavailable':'Godot 3D';
+  $('qualityNote').textContent=opts.quality==='smooth'?'Lighter effects for slower devices.':opts.quality==='crisp'?'More detail for powerful devices.':'Adjusts detail as you play.';
+  $('switchMode').textContent=lite?'Open Godot 3D':'Switch to lightweight version';
+}
 function sync(){
   for(const [id,d] of Object.entries(defaults)){
     const node=$(id);
     opts[id]=typeof d==='boolean'?node.checked:typeof d==='number'?Number(node.value):node.value;
     if($(id+'Out'))$(id+'Out').value=opts[id]?opts[id]+'%':'Off';
   }
+  graphicsInfo();
   sound.vol=opts.amb/100;sound.music=opts.music/100;sound.rainVol=opts.rainVol/100;sound.thunder=opts.thunder/100;sound.mute=!opts.sound;
   if(sound.master)sound.set(sound.master.gain,sound.mute||!s.active||document.hidden?0:sound.vol,.08);
   sound.listen(!document.hidden);
@@ -111,7 +121,7 @@ function show(name){
   const panels={sharing:performer?.hasMusic()?'Share your melody':'Share ENVY',options:'Settings',help:'How to Play',about:'Credits',routes:s.active?'Valley Map':'Choose Location',paused:'Journey Paused'};
   for(const k in panels)$(k).hidden=k!==name;
   $('panelName').textContent=panels[name];
-  $('panelKicker').textContent=name==='routes'?'Willowbank':'ENVY';
+  $('panelKicker').textContent=name==='routes'?'Willowbank':name==='paused'?($('world').dataset.engine==='godot'?'ENVY · Godot 3D':'ENVY · Lightweight'):'ENVY';
   if(name==='routes'){
     map.full(s,s.active,locations[goal]);$('pinBtn').hidden=!s.active;
     $('travel').textContent=s.active?'Travel here':'Begin here';
@@ -124,6 +134,8 @@ function show(name){
   }
   if(!panel.open)panel.showModal();panel.scrollTop=0;
   if(name==='paused'){
+    $('returnGodot').hidden=$('world').dataset.engine==='godot';
+    if(!$('returnGodot').hidden)$('returnGodot').href=performer.modeLink('full');
     $('minimal').textContent=hiddenHUD?'Show Controls':'Hide Controls';
     $('resume').focus();
   }
@@ -158,10 +170,10 @@ function remember(){
   write(saveKey,{visited:[...completed],dragon:s.unlocked||journal.dragon});
 }
 function go(i,mode='walk'){
-  hiddenHUD=false;$('hud').hidden=$('echoDeck').hidden=$('lights').hidden=false;
+  hiddenHUD=false;$('hud').hidden=!s.active;$('echoDeck').hidden=$('lights').hidden=false;
   startSpot=i;tripMode=mode;controlsState?.clear();
   travel(s,i);
-  s.trip=++trip;
+  s.trip=++trip;nextHUD=nextMix=0;
   if(mode==='ride')startRide(s,opts.weather==='auto');
   if(mode==='fly')launchFlight(s);
   if(mode==='drift')launchDrift(s);
@@ -169,7 +181,8 @@ function go(i,mode='walk'){
   if(mode!=='ride'&&opts.weather==='auto')s.cycle=153;
   lastPlace='';lastCheck=-1;goal=null;hintUntil=s.time+6;
   $('hint').textContent=s.tour?'Drag to look · Move to steer':'WASD to move · Drag to look';
-  completed.add(i);remember();updateHUD();
+  if(s.active){completed.add(i);remember()}
+  updateHUD();
 }
 $('pinBtn').onclick=()=>{
   goal=goal===selected?null:selected;close();notify(goal===null?'Waypoint cleared':'Marked '+locations[goal].name);
@@ -179,18 +192,37 @@ function begin(i,mode='walk'){
   if(s.active)return;
   startSpot=i;queuedMode=mode;pending=true;enableSound();
   $('opening').textContent=mode==='fly'?'Above Willowbank':mode==='drift'?'Willowbank River':locations[i].name;
-  if(!ready){
+  const godot=$('world').dataset.engine==='godot';
+  if(!ready||godot){
     $('loading').hidden=false;
     $('intro').inert=true;
-    stage('loading');
+    if($('world').dataset.stage!=='loading')stage('loading');
     $('cancel').focus({preventScroll:true});
     requestStart();
+    if(!ready)return;
+  }
+  go(i,mode);
+  atmosphere(s,opts,9);s.wet=Math.max(s.wet,.43);s.quality=opts.quality;s.spirit=opts.spirit;
+  s.aspect=innerWidth/Math.max(1,innerHeight);
+  s.snap=true;updateCamera(s,.016,false);s.snap=false;
+  if(godot){
+    // Keep controls and the simulation stopped until the selected scene
+    // has actually been drawn. A cancelled start can't reveal a stale pose.
+    s.opening=s.trip;
+    $('boot').textContent='Godot 3D · Preparing your journey';
+    $('fill').style.width='99%';
+    $('liteLink').hidden=true;
     return;
   }
-  $('intro').inert=false;
+  reveal(s.trip);
+}
+function reveal(id){
+  if(!pending||s.trip!==id)return;
+  s.opening=0;
   pending=false;s.active=true;s.paused=document.hidden||panel.open;
-  go(i,mode);
-  atmosphere(s,opts,9);s.wet=Math.max(s.wet,.43);s.quality=opts.quality;
+  renderAt=performance.now();frames=0;baseline=renderAt;
+  completed.add(startSpot);remember();
+  $('intro').inert=false;
   $('loading').hidden=$('intro').hidden=true;$('hud').hidden=false;
   stage('play');focusGame();
 }
@@ -206,10 +238,15 @@ function regularMenu(){
   setIcon($('enter').firstElementChild,'horse');
 }
 $('cancel').onclick=()=>{
-  pending=false;$('intro').inert=false;$('loading').hidden=true;
+  pending=false;s.opening=0;$('intro').inert=false;$('loading').hidden=true;
   stage('intro');$('enter').focus();
 };
-$('liteLink').onclick=()=>{if(!ready&&quickStart)quickStart()};
+$('liteLink').onclick=$('resumeLite').onclick=()=>{
+  if(!openLite||$('liteLink').disabled)return;
+  $('liteLink').disabled=$('resumeLite').disabled=true;
+  $('boot').textContent='Opening lightweight version';
+  openLite();
+};
 $('enter').onclick=()=>{
   if(sharedEntry){
     performer.resumeLink();
@@ -311,20 +348,22 @@ controlsState=controls(()=>s,()=>opts,{map:()=>show('routes'),pause:()=>show('pa
   if(document.hidden&&sound.master)sound.set(sound.master.gain,0,.06);
 }});
 function updateHUD(){
-  $('reins').hidden=!s.tour;
+  const touring=!!s.tour;
+  if($('reins').hidden===touring)$('reins').hidden=!touring;
   const controls=s.cruise==='fly'?'Steer dragon':s.cruise==='drift'?'Take the oars':'Take the reins';
   if($('reins').lastElementChild.textContent!==controls){
     $('reins').lastElementChild.textContent=controls;
     setIcon($('reins').firstElementChild,s.cruise==='fly'?'wing':s.cruise==='drift'?'boat':'horse');
   }
-  $('actions').hidden=!!s.tour;
+  if($('actions').hidden!==touring)$('actions').hidden=touring;
   const dock=dockInReach(s);
   const [place,tip]=s.boat?['Willowbank River','Nearest jetty · '+closestDock(s).name]:dock?[dock.name,'Board a skiff to explore the river.']:locationAt(s.x,s.z,s.flight);
   if(place!==lastPlace||s.boat&&tip!==$('placeNote').textContent){
     lastPlace=place;$('placeName').textContent=place;$('placeNote').textContent=tip;noteUntil=s.time+6;
   }
-  $('placeNote').style.opacity=s.time<noteUntil?1:0;
-  $('hint').style.opacity=s.time<hintUntil?1:0;
+  const noteOpacity=s.time<noteUntil?'1':'0',hintOpacity=s.time<hintUntil?'1':'0';
+  if($('placeNote').style.opacity!==noteOpacity)$('placeNote').style.opacity=noteOpacity;
+  if($('hint').style.opacity!==hintOpacity)$('hint').style.opacity=hintOpacity;
   if(phase!==s.phase+'-'+(s.night>.6)+'-'+(s.resonance>.46)){
     phase=s.phase+'-'+(s.night>.6)+'-'+(s.resonance>.46);
     const labels=['Gathering clouds','Monsoon rain','Rain easing','Sunbreak','Morning mist'];
@@ -348,9 +387,10 @@ function updateHUD(){
     if(d<6&&!s.flight&&!completed.has(near)){completed.add(near);remember()}
     if(goal!==null&&Math.hypot(locations[goal].x-s.x,locations[goal].z-s.z)<5){notify('Reached '+locations[goal].name);goal=null}
     const p=locations[goal];
-    $('waypoint').textContent=p?p.name+' · '+Math.round(Math.hypot(p.x-s.x,p.z-s.z))+' m':'';
+    const waypoint=p?p.name+' · '+Math.round(Math.hypot(p.x-s.x,p.z-s.z))+' m':'';
+    if($('waypoint').textContent!==waypoint)$('waypoint').textContent=waypoint;
   }
-  map.update(s,locations[goal]);
+  if(!hiddenHUD)map.update(s,locations[goal],opts.mini);
 }
 function soundscape(){
   if(s.time>thunderAt){
@@ -368,6 +408,8 @@ function soundscape(){
   }
   if(s.time>birdAt){birdAt=s.time+4.1+Math.random()*7;if(s.rain<.31&&s.night<.36)sound.pulse('bird',.24+Math.random()*.38)}
   if(opts.music>0&&s.time>tickNote&&!performer.listening()&&!(s.resonance>.05)){tickNote=s.time+2.4+(beat%3)*.38;sound.note(beat++)}
+  if(s.time<nextMix||!opts.sound)return;
+  nextMix=s.time+.075;
   const rd=Math.abs(s.x-river(s.z));
   sound.update({rain:s.rain,wind:.26+s.storm*.6+Math.sin(s.time*.47)*.09+(s.flight?.3:0),shelter:s.shelter>.55,
     river:Math.max(.03,1-(rd-9)/36,1.4-Math.hypot(s.x-74,s.z+98)/22),
@@ -383,26 +425,59 @@ function step(dt,canvas){
   if(s.active&&!s.paused){
     if(!s.photo)performer.snapshot(s);else s.chimes=[];
     advance(s,controlsState.sample(),opts,dt);s.snap=false;
-    if(!s.photo){soundscape();updateHUD()}
-  }else s.chimes=[];
+    if(!s.photo){
+      soundscape();
+      if(s.time>=nextHUD){nextHUD=s.time+.06;updateHUD()}
+    }
+  }else {s.chimes=[];s.quality=opts.quality}
   if(diagnostic){
+    measure(canvas,s,now);
     Object.assign(canvas.dataset,{resonance:(s.resonance||0).toFixed(2),cruise:s.cruise||(s.tour?'ride':'free'),visibility:document.visibilityState,x:s.x.toFixed(2),z:s.z.toFixed(2),camera:s.yaw.toFixed(3),heading:s.heading.toFixed(3),dx:s.dx.toFixed(2),dz:s.dz.toFixed(2),mode:s.boat?'skiff':s.flight?'dragon':s.horse?'horse':'walk',time:s.time.toFixed(2),rain:s.rain.toFixed(2),night:s.night.toFixed(2),fps:String(fps),view:s.third?'third':'first'});
   }
-  return s;
+  return s.opening?{...s,active:true,paused:false,frameSeconds:0}:s;
 }
-launch({step,requested,offerLite:fn=>{quickStart=fn},colliders:treeColliders,progress(p){
+function loadingNotice(issue){
+  loadIssue=issue;
+  if(issue==='lost'&&s.active){
+    if(panel.open)close();
+    s.paused=true;controlsState.clear();
+    if(sound.master)sound.set(sound.master.gain,0,.06);
+    $('resumeLite').hidden=false;$('compatLink').hidden=true;
+    $('errorText').textContent='Godot 3D was interrupted. Continue here with simpler graphics or restart Godot.';
+    $('retryGodot').href=performer.modeLink('full');
+    $('error').hidden=false;$('resumeLite').focus();
+    return;
+  }
+  const blocked=issue==='unsupported'||issue==='failed'||issue==='lost';
+  if(blocked){ready=false;s.opening=0}
+  $('liteLink').hidden=issue==='retry';
+  $('loadNote').textContent=issue==='slow'?'Godot 3D is still loading. Wait for the detailed valley or choose simpler graphics.':
+    issue==='retry'?'Starting the same Godot world in this tab.':
+    issue==='unsupported'?'Godot 3D needs a browser with WebGL 2. You can play here with simpler graphics.':
+    'Godot 3D could not start. Retry the detailed valley or play with simpler graphics.';
+  if(blocked){
+    $('boot').textContent='Godot 3D unavailable';
+    $('fill').parentElement.hidden=true;
+    $('retryLoad').hidden=issue==='unsupported';
+    $('retryLoad').href=performer.modeLink('full');
+  }
+  graphicsInfo();
+}
+launch({step,requested,presented:reveal,quality:()=>opts.quality,notice:loadingNotice,offerLite:fn=>{openLite=fn},colliders:treeColliders,progress(p){
   progress=Math.max(progress,p);$('fill').style.width=(progress*100)+'%';
-  $('boot').textContent=progress>.92?'Preparing light and scenery':'Loading valley · '+Math.round(progress*100)+'%';
+  $('boot').textContent=progress>.92?'Godot 3D · Preparing scenery':'Loading Godot 3D · '+Math.round(progress*100)+'%';
 },ready(mode){
-  ready=true;
+  ready=true;loadIssue='';
   $('world').dataset.engine=mode;
-  $('switchMode').href=performer.modeLink('lite');
-  if(mode!=='godot'){
-    $('switchMode').href=performer.modeLink('full');$('switchMode').textContent='Try Godot graphics';
-    if(s.active)notify('Using lightweight graphics');
+  graphicsInfo();
+  $('switchMode').href=performer.modeLink(mode==='godot'?'lite':'full');
+  if(s.active){
+    $('error').hidden=true;s.paused=document.hidden||panel.open;
+    renderAt=performance.now();focusGame();notify('Using lightweight graphics');
   }
   if(pending)begin(startSpot,queuedMode);
 },fail(message){
   $('intro').inert=false;$('loading').hidden=true;$('error').hidden=false;
+  $('resumeLite').hidden=true;$('compatLink').hidden=false;
   if(diagnostic)$('errorText').textContent=message;
 }}).catch(e=>{console.error(e);$('error').hidden=false});

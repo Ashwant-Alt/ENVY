@@ -95,11 +95,12 @@
   <section id="loading" hidden aria-label="Loading the valley"><div>
     <img src="art/crest.svg" class="crest" alt="">
     <h2 id="opening">Willow Ridge</h2>
-    <p class="waitNote">Tap anywhere to play a melody while the valley opens.</p>
+    <p class="waitNote" id="loadNote">Tap anywhere to play a melody while the valley opens.</p>
     <div class="progress"><div id="fill"></div></div>
-    <span class="caption" id="boot" role="status">Preparing the valley</span>
+    <span class="caption" id="boot" role="status">Loading Godot 3D</span>
     <div class="loadActions"><button class="subtle" id="cancel">Back to menu</button>
-    <button class="subtle" id="liteLink">Quick start</button></div>
+    <a id="retryLoad" class="subtle" href="?full=1" hidden>Retry Godot</a>
+    <button class="subtle" id="liteLink" hidden>Play lightweight version</button></div>
   </div></section>
   <canvas id="lights" aria-hidden="true"></canvas>
   <div id="echoDeck" role="group" aria-label="Play and share music">
@@ -143,12 +144,14 @@
         <label>Background music <output id="musicOut"></output><input id="music" value="22" type="range" min="0" max="100"></label>
       </div>
       <div id="display" class="settingsTab" hidden>
-        <label class="row">Graphics<select id="quality"><option value="smooth">Smooth</option><option value="balanced" selected>Balanced</option><option value="crisp">Crisp</option></select></label>
+        <p class="caption" id="engineLabel">Godot 3D</p>
+        <label class="row">Graphics<select id="quality"><option value="balanced" selected>Auto</option><option value="smooth">Smooth</option><option value="crisp">Crisp</option></select></label>
+        <p id="qualityNote" class="tip">Adjusts detail as you play.</p>
         <label>Look sensitivity <output id="senseOut"></output><input type="range" id="sense" value="50" min="10" max="100"></label>
         <label class="row">Camera sway<input type="checkbox" id="sway" checked></label>
         <label class="row">Show minimap<input type="checkbox" id="mini" checked></label>
         <button id="displayFull" class="subtle">Full screen</button>
-        <a id="switchMode" class="subtle" href="?lite=1">Use lightweight mode</a>
+        <a id="switchMode" class="subtle" href="?lite=1">Switch to lightweight version</a>
       </div>
       <div class="panelFoot"><button id="reset" class="subtle">Restore defaults</button><button id="done" class="solid">Done</button></div>
     </section>
@@ -198,6 +201,7 @@
     </section>
     <nav id="paused" class="pauseButtons" hidden>
       <button id="resume" class="primary"><span>Resume</span></button>
+      <a id="returnGodot" class="subtle" href="?full=1" hidden>Open Godot 3D</a>
       <div class="crossroads" aria-label="Start a new journey">
         <button id="tourPause"><i data-icon="horse"></i>Ride</button>
         <button id="flyPause"><i data-icon="wing"></i>Fly</button>
@@ -211,7 +215,7 @@
     </nav>
   </dialog>
   <div id="toast" role="status" hidden></div>
-  <div id="error" hidden role="alert"><h2>Unable to open the valley</h2><p id="errorText">Your graphics session was interrupted.</p><a href="?compat=1">Try compatibility view</a></div>
+  <div id="error" hidden role="alert"><h2>Unable to open the valley</h2><p id="errorText">Your graphics session was interrupted.</p><button id="resumeLite" class="solid" hidden>Continue in lightweight mode</button><a id="retryGodot" href="?full=1">Retry Godot 3D</a><a id="compatLink" href="?compat=1">Try compatibility view</a></div>
 </main>
 <script type="module" src="game.js"></script>
 </body></html>

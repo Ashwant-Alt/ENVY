@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded;
+uniform int layers=3;
 uniform float clock;
 uniform float strength;
 uniform float flash;
@@ -16,6 +17,7 @@ void fragment(){
  float streak=0.;
  float drift=.11*sin(yaw+.59)+.052*sin(clock*.53);
  for(int i=0;i<3;i++){
+    if(i>=layers)break;
     float f=float(i);
     vec2 p=vec2(xy.x-drift*xy.y,xy.y)*vec2(59.-f*13.,27.-f*7.);
     p.y-=clock*(20.+f*7.);

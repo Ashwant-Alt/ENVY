@@ -17,15 +17,16 @@ var quality=""
 var profile=1
 var previous_size=Vector2i()
 var reflection_time=0.
+var last_photo=0
 var reflected=false
-var last_settings=""
-var exposure=1.
 var scenes=[]
+var stands=[]
+var last_grove=Vector3.INF
 var song_glow := OmniLight3D.new()
 var lantern_nodes=[]
 var lantern_points=[]
-var frame_accum=0.
-var ticks=0
+var lamp_origin=Vector3.INF
+var lamp_count=0
 var render_scale=1.
 
 func build(game,scene,cam,data):
@@ -121,48 +122,79 @@ func build(game,scene,cam,data):
 		bulb.light_specular=.43
 		game.add_child(bulb)
 		lantern_nodes.push_back(bulb)
+	var lods=scene.get_meta("distant_meshes",{})
 	for child in scene.get_children():
-		if child is MultiMeshInstance3D:scenes.append(child)
+		if child is MultiMeshInstance3D:
+			var key=child.name.get_slice("_",0)
+			if lods.has(key):
+				child.layers=32
+				var multi=child.multimesh
+				var rows:PackedFloat32Array=multi.get_meta("instances")
+				var bounds=Rect2(Vector2(rows[3],rows[11]),Vector2.ZERO)
+				for j in range(12,rows.size(),12):
+					bounds=bounds.expand(Vector2(rows[j+3],rows[j+11]))
+				stands.append([multi,bounds,multi.mesh,lods[key],false])
+			scenes.append(child)
 
-func adjust(q,dt,running):
+func update_groves(eye:Vector3):
+	if last_grove.distance_squared_to(eye)<4.:return
+	last_grove=eye
+	var reach=[27.,39.,56.,79.,1000.][profile]
+	for stand in stands:
+		var box:Rect2=stand[1]
+		var dx=eye.x-clampf(eye.x,box.position.x,box.end.x)
+		var dz=eye.z-clampf(eye.z,box.position.y,box.end.y)
+		# A different return threshold prevents flicker around a boundary.
+		var boundary=reach+(-4. if stand[4] else 4.)
+		var distant=dx*dx+dz*dz>boundary*boundary
+		if distant!=stand[4]:
+			stand[0].mesh=stand[3] if distant else stand[2]
+			stand[4]=distant
+
+func adjust(s):
 	var new_size=Vector2i(root.get_visible_rect().size)
-	var resize=new_size!=previous_size or quality!=q
-	if resize:
-		quality=q
-		profile=["smooth","balanced","crisp"].find(q)
-		profile=clampi(profile,0,2)
-		previous_size=new_size
-		solar.directional_shadow_max_distance=[33.,57.,84.][profile]
-		solar.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL if profile==0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		root.msaa_3d=[Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X][profile]
-		var width=[224,400,625][profile]
-		mirror_view.size=Vector2i(width,maxi(64,int(width*float(new_size.y)/maxi(1,new_size.x))))
-		for obj in scenes:
-			if obj.layers==4:obj.visibility_range_end=[39.,61.,75.][profile]
-		mats.tuft.set_shader_parameter("fade_at",[26.,44.,57.][profile])
-		render_scale=minf(1.,[864.,1376.,2176.][profile]/float(maxi(1,maxi(new_size.x,new_size.y))))
-		root.scaling_3d_scale=render_scale
-		frame_accum=0.
-		ticks=0
-	if running and profile==1:
-		# Hysteresis prevents isolated shader compilation hitches from changing quality.
-		frame_accum+=minf(dt,.14)
-		ticks+=1
-		if frame_accum>3.2:
-			var fps=ticks/frame_accum
-			var cap=minf(1.,1376./float(maxi(1,maxi(new_size.x,new_size.y))))
-			if fps<32 and render_scale>.6*cap:
-				render_scale=maxf(cap*.6,render_scale-.12)
-				root.scaling_3d_scale=render_scale
-				if fps<24:root.msaa_3d=Viewport.MSAA_DISABLED
-			elif fps>54 and render_scale<cap:
-				render_scale=minf(cap,render_scale+.05)
-				root.scaling_3d_scale=render_scale
-			frame_accum=0.
-			ticks=0
+	# A browser already resized the actual drawing surface. Keep the engine's
+	# scale at 1 there, otherwise the scene is filtered and scaled twice.
+	var managed=s.has("detail")
+	var level=clampi(int(s.get("detail",1 if s.quality=="smooth" else 4 if s.quality=="crisp" else 3)),0,4)
+	if new_size==previous_size and level==profile and quality==s.quality:return
+	quality=s.quality
+	profile=level
+	last_grove=Vector3.INF
+	previous_size=new_size
+	var long_edge=maxi(1,maxi(new_size.x,new_size.y))
+	render_scale=1. if managed else minf(1.,[736.,864.,1200.,1376.,2176.][profile]/float(long_edge))
+	root.scaling_3d_scale=render_scale
+	root.msaa_3d=Viewport.MSAA_2X if profile==4 else Viewport.MSAA_DISABLED
+	solar.shadow_enabled=profile>=2
+	solar.directional_shadow_max_distance=[25.,30.,38.,56.,84.][profile]
+	solar.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL if profile<=2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	solar.directional_shadow_blend_splits=profile>=3
+	var side=[160.,240.,336.,416.,625.][profile]
+	mirror_view.size=Vector2i(maxi(64,roundi(side*new_size.x/long_edge)),maxi(64,roundi(side*new_size.y/long_edge)))
+	mirror.far=[65.,83.,105.,164.,235.][profile]
+	# Trees use the 32 bit. The lower profiles still reflect the bridge,
+	# buildings and characters, without a second forest pass.
+	mirror.cull_mask=1 if profile<=1 else 33
+	reflected=false
+	for obj in scenes:
+		if obj.layers==4:
+			var small=obj.name.begins_with("flowers") or obj.name.begins_with("ferns")
+			obj.visibility_range_end=[22.,29.,37.,48.,70.][profile] if small else [28.,37.,48.,61.,75.][profile]
+			var density=[.52,.76,1.,1.,1.][profile]
+			obj.multimesh.visible_instance_count=-1 if profile>=2 else maxi(1,ceili(obj.multimesh.instance_count*density))
+		elif obj.layers==32:
+			obj.visibility_range_end=[116.,137.,166.,194.,207.][profile]
+	for item in ["tuft","frond"]:
+		mats[item].set_shader_parameter("fade_at",[18.,24.,34.,42.,57.][profile] if item=="tuft" else [15.,19.,24.,32.,39.][profile])
+	for item in ["crown","spruce"]:
+		mats[item].set_shader_parameter("fade_at",[99.,120.,150.,172.,183.][profile])
+	mats.terrain.set_shader_parameter("economy",profile<=1)
+	rain_shader.set_shader_parameter("layers",2 if profile<=1 else 3)
 
 func update(s,dt):
-	adjust(s.quality,s.get("frameSeconds",dt),s.active and not s.paused)
+	adjust(s)
+	update_groves(camera.position)
 	var t:float=s.time
 	var storm:float=s.storm
 	var wet:float=s.wet
@@ -192,8 +224,13 @@ func update(s,dt):
 	env.fog_light_energy=1.02-night*.28
 	env.fog_height=2.
 	env.fog_height_density=.0+.026*mist
-	for k in ["clock","sun","storm","night","dusk","noon","lightning"]:
-		sky.set_shader_parameter(k,{"clock":t,"sun":sun,"storm":storm,"night":night,"dusk":dusk,"noon":noon,"lightning":flash}[k])
+	sky.set_shader_parameter("clock",t)
+	sky.set_shader_parameter("sun",sun)
+	sky.set_shader_parameter("storm",storm)
+	sky.set_shader_parameter("night",night)
+	sky.set_shader_parameter("dusk",dusk)
+	sky.set_shader_parameter("noon",noon)
+	sky.set_shader_parameter("lightning",flash)
 	for k in ["spruce","crown","silverfir","tuft","frond"]:
 		mats[k].set_shader_parameter("wind",storm*.88+.15)
 		mats[k].set_shader_parameter("clock",t)
@@ -221,10 +258,14 @@ func update(s,dt):
 		rain_shader.set_shader_parameter("night",night)
 		rain_shader.set_shader_parameter("yaw",s.yaw)
 		rain_shader.set_shader_parameter("flash",flash)
-	var interest=absf(s.x-preload("res://terrain.gd").river(s.z))<39. or s.flight
-	reflection_time+=dt
+	var bank=s.cx-preload("res://terrain.gd").river(s.cz)
+	var facing=bank*sin(s.yaw)
+	var interest=absf(bank)<15. or (absf(bank)<42. and facing<3.) or (s.flight and facing<3. and profile>=2)
+	reflection_time+=s.get("frameSeconds",dt)
 	if profile>0 and interest and s.active:
-		if not reflected or reflection_time>.052 or s.photo:
+		var refresh=[1.,.105,.075,.057,.041][profile]
+		if not reflected or reflection_time>=refresh or s.capture!=last_photo:
+			last_photo=s.capture
 			mirror.fov=camera.fov
 			mirror.global_position=Vector3(s.cx,-.96-s.cy,s.cz)
 			mirror.rotation=Vector3(-s.pitch,-s.yaw,0)
@@ -244,17 +285,29 @@ func update(s,dt):
 	mats.glass.emission_energy_multiplier=brightness
 	mats.lamp.emission_energy_multiplier=.8+brightness*.42
 	mats.aqua.emission_energy_multiplier=.31+night*.6
-	var pool=lantern_points.duplicate()
-	for i in lantern_nodes.size():
+	# Keep nearest-light selection off the hot path. Lighting still animates
+	# every frame and teleports rebuild the list immediately.
+	var count=mini(profile+1,lantern_nodes.size())
+	if lamp_origin.distance_squared_to(player)>.64 or lamp_count!=count:
+		lamp_origin=player
+		lamp_count=count
+		var pool=lantern_points.duplicate()
+		for i in lantern_nodes.size():
+			var light=lantern_nodes[i]
+			light.visible=false
+			if i>=count:continue
+			var closest=-1
+			var nearest=25.*25.
+			for j in pool.size():
+				var d=player.distance_squared_to(pool[j])
+				if d<nearest:
+					closest=j
+					nearest=d
+			if closest>=0:
+				light.position=pool.pop_at(closest)
+				light.visible=true
+	for i in count:
 		var light=lantern_nodes[i]
-		var closest=-1
-		var best=24.*24.
-		for j in range(pool.size()):
-			var d=player.distance_squared_to(pool[j])
-			if d<best:
-				closest=j
-				best=d
-		light.visible=closest>=0
-		if closest>=0:
-			light.position=pool.pop_at(closest)
+		if light.visible:
+			var best=player.distance_squared_to(light.position)
 			light.light_energy=brightness*(1.16+.1*sin(t*1.83+i*3.5))*(1.-smoothstep(15.,24.,sqrt(best)))

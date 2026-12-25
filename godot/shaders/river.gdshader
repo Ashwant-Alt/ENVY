@@ -38,11 +38,14 @@ void fragment(){
  vec2 ua=p*vec2(.077,.17)+vec2(t*.43,-t);
  vec2 ub=p*vec2(.17,.29)+vec2(-t,t*1.6);
  vec2 wave=texture(waves,ua).rg+texture(waves,ub).rg-1.;
- vec2 cell=p*2.25+wave*.06;
- float phase=fract(hash(floor(cell))+clock*1.39);
- vec2 radial=fract(cell)-.5;
- float ring=(1.-smoothstep(.012,.044,abs(length(radial)-phase*.46)))*(1.-phase)*rain;
- wave+=ring*radial*2.5;
+ float ring=0.;
+ if(rain>.01){
+   vec2 cell=p*2.25+wave*.06;
+   float phase=fract(hash(floor(cell))+clock*1.39);
+   vec2 radial=fract(cell)-.5;
+   ring=(1.-smoothstep(.012,.044,abs(length(radial)-phase*.46)))*(1.-phase)*rain;
+   wave+=ring*radial*2.5;
+ }
  vec3 N=normalize(vec3(wave.x*.33,1.,wave.y*.41));
  vec3 V=normalize(CAMERA_POSITION_WORLD-wp);
  float fresnel=pow(1.-max(0.,dot(N,V)),3.);
@@ -69,7 +72,7 @@ void fragment(){
  NORMAL=normalize(mat3(VIEW_MATRIX)*N);
  SPECULAR=.17;
  ROUGHNESS=.327+.22*storm;
- if(skiff.w>.01&&wp.y<2.){
+ if(skiff.w>.01&&wp.y<2.&&dot(p-skiff.xy,p-skiff.xy)<55.){
    vec2 v=vec2(sin(skiff.z),-cos(skiff.z));
    vec2 d=wp.xz-skiff.xy;
    float trail=-dot(d,v);

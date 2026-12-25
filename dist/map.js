@@ -59,14 +59,16 @@ export function valleyMap(mini,atlas,bearing){
     if(goal)target(a,u(goal.x)*W,v(goal.z)*W);
   }
   let last=-1;
-  function update(s,goal){
+  function update(s,goal,showMini=true){
     if(s.time>=last && s.time-last<.06)return;
     last=s.time;
-    const cx=u(s.x)*W,cy=v(s.z)*W,R=mini.width/2;
-    b.fillStyle='#142523';b.fillRect(0,0,R*2,R*2);
-    b.drawImage(tile,R-cx,R-cy);player(b,R,R,s.yaw,1.5);
-    b.fillStyle='#f5e9c0';b.font='600 24px Inter';b.textAlign='center';b.fillText('N',R,33);
-    if(goal){const x=u(goal.x)*W-cx,y=v(goal.z)*W-cy,r=Math.min(1,(R-15)/Math.hypot(x,y));target(b,R+x*r,R+y*r)}
+    if(showMini){
+      const cx=u(s.x)*W,cy=v(s.z)*W,R=mini.width/2;
+      b.fillStyle='#142523';b.fillRect(0,0,R*2,R*2);
+      b.drawImage(tile,R-cx,R-cy);player(b,R,R,s.yaw,1.5);
+      b.fillStyle='#f5e9c0';b.font='600 24px Inter';b.textAlign='center';b.fillText('N',R,33);
+      if(goal){const x=u(goal.x)*W-cx,y=v(goal.z)*W-cy,r=Math.min(1,(R-15)/Math.hypot(x,y));target(b,R+x*r,R+y*r)}
+    }
     h.clearRect(0,0,700,110);
     const fade=h.createLinearGradient(0,0,700,0);
     fade.addColorStop(0,'#fff3d300');fade.addColorStop(.17,'#fff3d3bd');fade.addColorStop(.83,'#fff3d3bd');fade.addColorStop(1,'#fff3d300');

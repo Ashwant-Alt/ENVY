@@ -8,6 +8,7 @@ uniform sampler2D grass_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D trail_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D stormsky : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 rider = vec4(0.);
+uniform bool economy=false;
 uniform float altitude=0.;
 uniform float wetness = .5;
 uniform float rain = 0.;
@@ -39,7 +40,9 @@ void fragment(){
  vec3 path=texture(trail,p*.21).rgb;
  vec3 soil=texture(loam,p*.33).rgb;
  vec3 rock=texture(stone,(p+world.y*vec2(.45,.8))*.073).rgb;
- float scatter=noise(p*.21)*.58+noise(p*.95)*.27+noise(p*5.3)*.15;
+ float scatter=noise(p*.21)*.58;
+ if(economy){scatter+=.42*clamp(.17+field.g*.62+soil.r*.5,0.,1.);}
+ else{scatter+=noise(p*.95)*.27+noise(p*5.3)*.15;}
  float route=smoothstep(.19,.79,COLOR.r+(scatter-.5)*.61+(field.g-.45)*.26);
  float gravel=1.-smoothstep(.045,.36,abs(route-.5));
  float coast=smoothstep(.18,.92,COLOR.g+(scatter-.5)*.46);
@@ -47,7 +50,7 @@ void fragment(){
  float pasture=noise(p*.051)+.34*scatter;
  vec3 grass=field*mix(vec3(.33,.55,.31),vec3(.825,1.01,.55),pasture*.85);
  grass*=.82+.33*texture(meadow,p*.072).g;
- vec3 dirt=mix(soil*vec3(1.14,1.08,.95),path*vec3(1.16,1.25,1.24),.66+.34*noise(p*.14));
+ vec3 dirt=mix(soil*vec3(1.14,1.08,.95),path*vec3(1.16,1.25,1.24),.66+.34*(economy?scatter:noise(p*.14)));
  vec3 base=mix(grass,dirt,route);
  base=mix(base,soil,gravel*.65);
  base=mix(base,mix(soil,rock*.87,scatter),coast);
@@ -59,17 +62,23 @@ void fragment(){
  base*=mix(.73,1.24,scatter);
  vec2 normal=mix(texture(grass_n,p*.31).xy,texture(trail_n,p*.21).xy,route)*2.-1.;
  float lens=clamp((wetness-.14)*1.42,0.,1.);
- float water=smoothstep(.42,.63,scatter+.10*noise(p*8.))*lens*route;
- vec2 cell=p*3.8;
- float phase=fract(hash(floor(cell))+clock*1.54);
- float ring=(1.-smoothstep(.015,.053,abs(length(fract(cell)-.5)-phase*.47)))*(1.-phase);
- float ripples=rain*ring;
+ float water=smoothstep(.42,.63,scatter+.10*(economy?soil.g:noise(p*8.)))*lens*route;
+ float ripples=0.;
+ if(rain>.01){
+   vec2 cell=p*3.8;
+   float phase=fract(hash(floor(cell))+clock*1.54);
+   float ring=(1.-smoothstep(.015,.053,abs(length(fract(cell)-.5)-phase*.47)))*(1.-phase);
+   ripples=rain*ring;
+ }
  NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(normal.x,0.,-normal.y)*mix(.6,.07,water)+vec3(.05,.18,.0)*ripples);
- float rim=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
- vec3 V=normalize(world-CAMERA_POSITION_WORLD);
- vec3 R=reflect(V,normalize(vec3(normal.x*.13,1.,normal.y*.13)));
- vec3 sky=texture(stormsky,vec2(atan(R.x,-R.z)*.159155+.45,.5-asin(clamp(R.y,-1.,1.))*.31831)).rgb;
- EMISSION=(sky*(.08+rim*.46)+ripples*.26)*water*(1.-night*.85);
+ EMISSION=vec3(0.);
+ if(water>.001){
+   float rim=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
+   vec3 V=normalize(world-CAMERA_POSITION_WORLD);
+   vec3 R=reflect(V,normalize(vec3(normal.x*.13,1.,normal.y*.13)));
+   vec3 sky=textureLod(stormsky,vec2(atan(R.x,-R.z)*.159155+.45,.5-asin(clamp(R.y,-1.,1.))*.31831),2.).rgb;
+   EMISSION=(sky*(.08+rim*.46)+ripples*.26)*water*(1.-night*.85);
+ }
  vec2 offset=p-rider.xy;
  vec2 aim=vec2(sin(rider.z),-cos(rider.z));
  float ds=length(vec2(dot(offset,aim),dot(offset,vec2(aim.y,-aim.x))*(1.+rider.w*.64)));

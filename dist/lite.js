@@ -2,13 +2,15 @@ import {clamp,mix,landings,river,road,ground,travelHeight,blocked,sheltered,make
 
 
 import { softwareRenderer } from './software.js';
+import {renderSize,initialDetail} from './performance.js';
 import {skiffMesh,dragonMesh,spiritMesh,princeMesh,roost} from './creatures.js';
 import {scenicTrail,overlook} from './trail.js';
 
 const $=id=>document.getElementById(id);
 let canvas=$('land'),gl=null;
 const compatible=new URLSearchParams(location.search).get('compat')==='1';
-if(!compatible)try{gl=canvas.getContext('webgl',{antialias:true,preserveDrawingBuffer:false,alpha:false,powerPreference:'high-performance'});}catch{}
+const baseDetail=initialDetail(globalThis.navigator,globalThis.matchMedia?.('(pointer:coarse)').matches);
+if(!compatible)try{gl=canvas.getContext('webgl',{antialias:baseDetail>=2,preserveDrawingBuffer:false,alpha:false,powerPreference:'high-performance'});}catch{}
 function showError(e){console.error(e);$('error').hidden=false;}
 
 const lookMat=(x,y,z,a,p)=>{
@@ -153,9 +155,10 @@ export function makeLite(){
   rain:wRain,storm:wStorm,wet,flash,shelter:shelterFade,horse:bike,flight:flying,alt,speed,
   gait:gaitPhase,power:gaitPower,quality,gx:ghostX,gy:ghostY,gz:ghostZ,night,dusk,zoom,spirit:showSpirit}=state;
  const thirdPerson=!state.hidePlayer,look=yaw,P=pitch,started=true,shelter=shelterFade>.45,roostDist=Math.hypot(pX-roost.x,pZ-roost.z);
-  const maxEdge=quality==='smooth'?968:quality==='crisp'?2040:1480;
-  const dpr=gl?Math.min(quality==='crisp'?1.45:1,devicePixelRatio||1,maxEdge/Math.max(canvas.clientWidth,canvas.clientHeight))
-    :Math.min(1,(quality==='smooth'?680:quality==='crisp'?1024:870)/Math.max(canvas.clientWidth,canvas.clientHeight));const Wd=Math.max(1,Math.round(canvas.clientWidth*dpr)),Ht=Math.max(1,Math.round(canvas.clientHeight*dpr));
+  const detail=state.detail??(quality==='crisp'?4:quality==='smooth'?1:baseDetail);
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  const cpuScale=Math.min(1,[460,608,720,864,1024][detail]/Math.max(1,w,h));
+  const [Wd,Ht]=gl?renderSize(w,h,devicePixelRatio||1,detail):[Math.max(1,Math.round(w*cpuScale)),Math.max(1,Math.round(h*cpuScale))];
   if(canvas.width!==Wd||canvas.height!==Ht){canvas.width=Wd;canvas.height=Ht;}
   const aspect=Wd/Ht,V=lookMat(camX,camY,camZ,look,P),Pr=proj(aspect,zoom);
   if(gl){
@@ -163,9 +166,9 @@ export function makeLite(){
   gl.disable(gl.DEPTH_TEST);gl.useProgram(sky);gl.uniform1f(su.uHalf,Math.tan(zoom/2));gl.uniform1f(su.uNight,night);gl.uniform1f(su.uDusk,dusk);
   gl.uniform3f(su.uR,V[0],V[4],V[8]);gl.uniform3f(su.uU,V[1],V[5],V[9]);gl.uniform3f(su.uB,V[2],V[6],V[10]);gl.uniform1f(su.uAspect,aspect);gl.uniform1f(su.uTime,clockT);gl.uniform1f(su.uStorm,wStorm);gl.uniform1f(su.uFlash,flash);bindQuad(sAtt);
   gl.enable(gl.DEPTH_TEST);gl.useProgram(meshProgram);gl.uniform1f(u.uNight,night);gl.uniform1f(u.uDusk,dusk);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,atlas);gl.uniform1i(u.uAtlas,0);gl.uniform1f(u.uAtlasOn,atlasReady?1:0);gl.uniformMatrix4fv(u.uView,false,V);gl.uniformMatrix4fv(u.uProj,false,Pr);gl.uniform3f(u.uEye,camX,camY,camZ);gl.uniform3f(u.uOrigin,0,0,0);gl.uniform1f(u.uModel,0);gl.uniform1f(u.uLeg,0);gl.uniform1f(u.uRoll,0);gl.uniform1f(u.uTime,clockT);gl.uniform1f(u.uRain,wRain);gl.uniform1f(u.uStorm,wStorm);gl.uniform1f(u.uWet,wet);gl.uniform1f(u.uFlash,flash);
-  const depthLimit=quality==='smooth'?145:245, sn=Math.sin(look),cs=Math.cos(look);
+  const depthLimit=[123,145,210,245,245][detail], sn=Math.sin(look),cs=Math.cos(look),span=Math.tan(zoom/2)*aspect;
   for(const m of batches){const X=m.x-camX,Z=m.z-camZ;const d=X*sn-Z*cs,l=X*cs+Z*sn;
-    if(d>-m.r&&d<depthLimit&&Math.abs(l)<Math.max(0,d)*(Math.tan(zoom/2)*aspect)+m.r*1.6)bindMesh(m);}
+    if(d>-m.r&&d<depthLimit&&Math.abs(l)<Math.max(0,d)*span+m.r*1.6)bindMesh(m);}
 
   if(bike&&thirdPerson){const gait=gaitPhase,move=gaitPower,bob=(1-Math.cos(gait*2))*.037*move;const heading=rideHeading,c=Math.cos(heading),s=Math.sin(heading);gl.uniform1f(u.uModel,heading);gl.uniform3f(u.uOrigin,pX,pY+bob,pZ);bindMesh(horseBody);for(let i=0;i<horseLegs.length;i++){const l=horseLegs[i];gl.uniform3f(u.uOrigin,pX+l.x*c-l.z*s,pY+.91+bob,pZ+l.x*s+l.z*c);gl.uniform1f(u.uLeg,Math.sin(gait+([0,3.16,3.47,.31][i]))*move*.47);bindMesh(l.model);}}
   function dyn(obj,X,Y,Z,H,A=0,R=0){gl.uniform1f(u.uModel,H);gl.uniform1f(u.uLeg,A);gl.uniform1f(u.uRoll,R);gl.uniform3f(u.uOrigin,X,Y,Z);bindMesh(obj);}
@@ -195,6 +198,6 @@ export function makeLite(){
   if(showSpirit&&!state.hideSpirit)dyn(spiritObj,ghostX,ghostY,ghostZ,yaw+3.14+Math.sin(clockT*.7)*.28,0,Math.sin(clockT*1.7)*.09);
   for(const j of Object.values(att))gl.disableVertexAttribArray(j);
   if(wRain>.012){gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(rainP);gl.uniform1f(ru.uAspect,aspect);gl.uniform1f(ru.uTime,clockT);gl.uniform1f(ru.uRain,wRain);gl.uniform1f(ru.uShelter,shelterFade);bindQuad(rAtt);gl.disable(gl.BLEND);}
-  }else fallback({x:camX,y:camY,z:camZ,a:look,p:P,W:Wd,H:Ht,time:clockT,storm:wStorm,rain:wRain,wet,flash,shelter,ride:bike&&thirdPerson,hx:pX,hy:pY,hz:pZ,heading:rideHeading,speed,gaitPhase,gaitPower,dragon:thirdPerson&&(flying||alt>.65),near:roostDist<46&&!flying,quality,inBoat:state.boat,mooring:state.mooring,visible:thirdPerson,paddle:state.paddle,walk:started&&thirdPerson&&!state.boat&&!bike&&!flying&&alt<=.65,roostX:roost.x,roostY:travelHeight(roost.x,roost.z),roostZ:roost.z,night,dusk,zoom,spirit:showSpirit&&!state.hideSpirit?{x:ghostX,y:ghostY,z:ghostZ}:null});
+  }else fallback({x:camX,y:camY,z:camZ,a:look,p:P,W:Wd,H:Ht,time:clockT,storm:wStorm,rain:wRain,wet,flash,shelter,ride:bike&&thirdPerson,hx:pX,hy:pY,hz:pZ,heading:rideHeading,speed,gaitPhase,gaitPower,dragon:thirdPerson&&(flying||alt>.65),near:roostDist<46&&!flying,quality:detail<=1?'smooth':quality,inBoat:state.boat,mooring:state.mooring,visible:thirdPerson,paddle:state.paddle,walk:started&&thirdPerson&&!state.boat&&!bike&&!flying&&alt<=.65,roostX:roost.x,roostY:travelHeight(roost.x,roost.z),roostZ:roost.z,night,dusk,zoom,spirit:showSpirit&&!state.hideSpirit?{x:ghostX,y:ghostY,z:ghostZ}:null});
  }};
 }

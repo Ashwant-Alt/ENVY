@@ -7,6 +7,7 @@ var crowd={}
 var colliders=[]
 var data
 var templates={}
+var distant_meshes={}
 var landscape
 
 func _init(lib,layout,land):
@@ -39,6 +40,12 @@ func add(k,p,scale,angle):
 
 func spruce(variant):
 	var b=G.new(mats)
+	# Bake a second mesh from the very same branch positions. Keep the
+	# silhouette and needle textures while dropping twigs smaller than a pixel.
+	var far_tree=G.new(mats)
+	far_tree.use("bark",.56)
+	far_tree.tube(Vector3(0,-.6,0),Vector3(0,10.3,0),.22,.027,Color("ada194"),5,false)
+	far_tree.use("spruce")
 	b.use("bark",.56)
 	b.tube(Vector3(0,-.6,0),Vector3(0,10.3,0),.22,.027,Color("ada194"),8)
 	var shade=[Color("315638"),Color("405b36"),Color("35533c")][variant]
@@ -64,19 +71,27 @@ func spruce(variant):
 				var side=u*(.89*sign_x)+Vector3.UP*.62
 				var norm=(r*.49+Vector3.UP*.82+side*.3).normalized()
 				b.quad(p-side*w*.72,end-side*w,end+side*w,p+side*w*.72,color,norm,Vector2.ONE)
+				if (sign_x>0)==((j+ring)%2==0):
+					far_tree.quad(p-side*w*.84,end-side*w*1.07,end+side*w*1.07,p+side*w*.84,color,norm,Vector2.ONE)
 	# Young, tightly clustered leader shoots at the top.
 	for i in range(4):
 		var d=Vector3(cos(i*.785),0,sin(i*.785))*.48
 		var p=Vector3.UP*9.28
 		b.quad(p-d,p+Vector3.UP*1.46-d*.5,p+Vector3.UP*1.46+d*.5,p+d,shade,Vector3.UP,Vector2.ONE)
+		if i%2==0:
+			far_tree.quad(p-d,p+Vector3.UP*1.46-d*.5,p+Vector3.UP*1.46+d*.5,p+d,shade,Vector3.UP,Vector2.ONE)
+	distant_meshes["spruce"+str(variant)]=far_tree.mesh()
 	return b.mesh()
 
 func tree(variant):
 	var b=G.new(mats)
+	var far_tree=G.new(mats)
+	far_tree.use("bark",.55)
 	var base=Vector3(0,-.58,0)
 	var lean=Vector3(roll(-.42,.42),3.7,roll(-.2,.4))
 	b.use("bark",.55)
 	b.tube(base,lean,.29,.17,Color("b9b4a0"),9)
+	far_tree.tube(base,lean,.29,.17,Color("b9b4a0"),5,false)
 	for i in range(6):
 		var angle=i*TAU/6.
 		var end=Vector3(cos(angle),-.14,sin(angle))*.96
@@ -93,6 +108,9 @@ func tree(variant):
 		b.tube(elbow,tip,.086,.026,Color("968473"),6)
 		b.tube(elbow,tip.lerp(elbow,.36)+Vector3.UP*.75-side*.45,.06,.012,Color("998c70"),5,false)
 		b.use("crown")
+		far_tree.use("bark",.7)
+		far_tree.tube(p,tip,.134,.024,Color("ad9e88"),3,false)
+		far_tree.use("crown")
 		for k in range(8):
 			var theta=roll(0,TAU)
 			var n=Vector3(cos(theta),roll(-.51,1.6),sin(theta)).normalized()
@@ -101,6 +119,9 @@ func tree(variant):
 			var center=tip+n*roll(.31,1.0)
 			var col=tint*(.73+j*.029)*roll(.77,1.12)
 			b.quad(center-u-v,center+u-v,center+u+v,center-u+v,col,n,Vector2.ONE)
+			if k<6:
+				far_tree.quad(center-u-v,center+u-v,center+u+v,center-u+v,col,n,Vector2.ONE)
+	distant_meshes["tree"+str(variant)]=far_tree.mesh()
 	return b.mesh()
 
 func distant():
@@ -269,4 +290,5 @@ func build(world):
 			obj.layers=4
 		elif name!="silhouette":obj.visibility_range_end=207
 	world.set_meta("trunks",colliders)
+	world.set_meta("distant_meshes",distant_meshes)
 	print("ENVY planted ",colliders.size()," mature trees in ",crowd.size()," batches")

@@ -7,7 +7,9 @@ let surface,pose,ready=false,waiting=false,active=false,hidden=false;
 const send=(type,data)=>postMessage({type,data});
 const report=e=>send('failed',String(e?.message||e).slice(0,280));
 const area=()=>({x:0,y:0,top:0,left:0,width:innerWidth,height:innerHeight,right:innerWidth,bottom:innerHeight});
-function resize({width,height,ratio,visible}){
+function resize({width,height,ratio,visible,pixelsX,pixelsY}){
+  if(surface.width!==pixelsX)surface.width=pixelsX;
+  if(surface.height!==pixelsY)surface.height=pixelsY;
   Object.assign(self,{innerWidth:width,innerHeight:height,devicePixelRatio:ratio,screen:{width,height}});
   hidden=!visible;
 }
@@ -44,14 +46,18 @@ function bindSurface(target){
   const raf=self.requestAnimationFrame?.bind(self);
   // Certain embedded views support worker canvas rendering but suspend its
   // animation clock while the page itself is visible.
+  let misses=0,last=0;
   self.requestAnimationFrame=fn=>{
     if(!raf||hidden)return setTimeout(()=>fn(performance.now()),hidden?250:16);
     let done=false;
-    const id=raf(t=>{if(!done){done=true;clearTimeout(deadline);fn(t)}});
+    const id=raf(t=>{
+      if(done)return;
+      done=true;clearTimeout(deadline);misses=0;last=performance.now();fn(t);
+    });
     const deadline=setTimeout(()=>{
       if(done)return;
-      done=true;self.cancelAnimationFrame(id);fn(performance.now());
-    },65);
+      done=true;self.cancelAnimationFrame?.(id);misses++;last=performance.now();fn(last);
+    },misses>=2?Math.max(5,31-(performance.now()-last)):40);
     return id;
   };
   surface.addEventListener('webglcontextlost',()=>report('Graphics context interrupted'));
@@ -67,15 +73,16 @@ self.EnvyBridge={
     const current=pose;pose=null;
     return current;
   },
-  ready(trees){ready=true;send('ready',trees)}
+  ready(trees){ready=true;send('ready',trees)},
+  presented(id){send('presented',id)}
 };
 async function boot(data){
-  resize(data.view);
   bindSurface(data.canvas);
+  resize(data.view);
   pose=data.pose;
   importScripts('runtime/envy.js');
   const executable='runtime/envy',pack=executable+'.pck';
-  const engine=new self.Engine({executable,canvas:surface,canvasResizePolicy:2,focusCanvas:false,
+  const engine=new self.Engine({executable,canvas:surface,canvasResizePolicy:0,focusCanvas:false,
     virtualKeyboard:false,fileSizes:data.sizes,persistentPaths:[],
     onPrint:()=>{},onPrintError:(...args)=>console.warn(...args),
     onProgress:(n,m)=>send('progress',m?Math.min(.93,n/m*.94):.04),
