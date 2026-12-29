@@ -24,12 +24,13 @@
 <link rel="icon" href="art/crest.svg">
 <link rel="preload" href="art/valley.webp" as="image">
 <link rel="preload" href="art/cinzel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="game.js">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="hud.css">
 <link rel="stylesheet" href="echo.css">
 </head>
 <body>
-<main id="world" data-stage="intro">
+<main id="world" data-stage="intro" data-starting>
   <canvas id="land" tabindex="0" aria-label="Willowbank Valley 3D game"></canvas>
   <div id="cinema"></div>
   <section id="hud" aria-label="Journey controls" hidden>
@@ -80,6 +81,10 @@
         <div id="valleyName" class="subtitle">Willowbank Valley</div>
       </div>
       <nav id="choices" aria-label="Main menu">
+        <div id="startNotice">
+          <span id="startStatus" role="status">Opening Willowbank…</span>
+          <button type="button" class="primary" id="retryStart" hidden>Try again</button>
+        </div>
         <button id="enter" class="primary"><i data-icon="horse"></i><span>Ride the trail</span></button>
         <button id="flyStart"><i data-icon="wing"></i>Fly a dragon</button>
         <button id="waterStart"><i data-icon="boat"></i>Drift by boat</button>
@@ -217,5 +222,37 @@
   <div id="toast" role="status" hidden></div>
   <div id="error" hidden role="alert"><h2>Unable to open the valley</h2><p id="errorText">Your graphics session was interrupted.</p><button id="resumeLite" class="solid" hidden>Continue in lightweight mode</button><a id="retryGodot" href="?full=1">Retry Godot 3D</a><a id="compatLink" href="?compat=1">Try compatibility view</a></div>
 </main>
-<script type="module" src="game.js"></script>
+<script type="module" id="startValley">
+  const world=document.getElementById('world');
+  const status=document.getElementById('startStatus');
+  const retry=document.getElementById('retryStart');
+  const key='envy-open:'+location.pathname;
+  const showRetry=message=>{
+    status.textContent=message;
+    retry.hidden=false;
+  };
+  retry.onclick=()=>location.reload();
+  const timeout=setTimeout(()=>showRetry('Still connecting to the valley. You can wait or try again.'),12000);
+  // A failed dependency stays in the module map until the document reloads.
+  // Retry a network failure once, keeping the route, query and melody intact.
+  import('./game.js').then(()=>{
+    clearTimeout(timeout);
+    try{sessionStorage.removeItem(key)}catch{}
+    world.removeAttribute('data-starting');
+    document.getElementById('startNotice').remove();
+  },error=>{
+    clearTimeout(timeout);
+    if(navigator.onLine!==false&&error instanceof TypeError&&/fetch|import|load|network/i.test(error.message)){
+      try{
+        if(sessionStorage.getItem(key)!=='1'){
+          sessionStorage.setItem(key,'1');
+          location.reload();
+          return;
+        }
+      }catch{}
+    }
+    showRetry(navigator.onLine===false?'You’re offline. Reconnect to open the valley.':'The game didn’t finish loading. Check your connection and try again.');
+    console.error('ENVY could not start',error);
+  });
+</script>
 </body></html>

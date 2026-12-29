@@ -15,6 +15,15 @@ kbd{font:500 .8rem Inter,sans-serif;display:inline-block;color:var(--cream);bord
 h1,h2,p{margin:0;font-weight:400}
 a{color:var(--gold);text-underline-offset:4px}
 #world{position:relative;isolation:isolate}
+/* Keep the menu's layout stable until its actions are connected. */
+#world[data-starting] #choices{position:relative}
+#world[data-starting] #choices>button,#world[data-starting] #intro .tools,
+#world[data-starting] .introFoot,#world[data-starting] #echoDeck{visibility:hidden}
+#world[data-starting] #intro{cursor:default}
+#startNotice{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:1rem;text-align:center;line-height:1.5;color:var(--cream)}
+#startStatus{max-width:30ch;text-wrap:balance}
+#startNotice #retryStart{max-width:15rem;margin:0}
+@media(scripting:none){#startNotice{display:none}}
 #land,#intro,#loading,#titleArt,#screenShade,#motes,#cinema,#hud,#error,.touch{position:absolute;inset:0;width:100%;height:100%}
 #land{display:block;outline:none;touch-action:none;cursor:grab}
 #land:active{cursor:grabbing}
