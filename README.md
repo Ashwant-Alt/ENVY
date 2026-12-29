@@ -1,6 +1,6 @@
 # ENVY · Play the Valley
 
-[Play ENVY](https://after-the-rain.workspace-313290.chatgpt.site/) · [Listen to Willow Drift and add a note](https://after-the-rain.workspace-313290.chatgpt.site/#echo=1TFmATjDcgDsYEkbCcgEMnCUkEGnCRjEefDrZDzVCsYCchEUkCMmCGpC)
+[Play ENVY](https://ashwant-alt.github.io/ENVY/) · [Listen to Willow Drift and add a note](https://ashwant-alt.github.io/ENVY/#echo=1TFmATjDcgDsYEkbCcgEMnCUkEGnCRjEefDrZDzVCsYCchEUkCMmCGpC)
 
 ![A rider on Willow Ridge looking out over a lantern-lit valley](dist/art/envy-cover.jpg)
 
@@ -25,7 +25,7 @@ On Windows, double-click **Play ENVY.cmd**. Keep the small server window open un
 
 On any platform with Node.js 22+, run `node tools/serve.mjs` in this folder and open [the local game](http://127.0.0.1:47221/). No package installation or internet connection is needed to play. Opening the HTML file directly bypasses the local server and can block module and engine loading.
 
-The [public game](https://after-the-rain.workspace-313290.chatgpt.site/) opens the Godot 3D valley in a WebGL 2 browser. Check the renderer at the top of the pause menu. **Settings → Display** offers **Auto** for changing conditions, **Smooth** to reduce graphics work and **Crisp** for powerful devices. All three use the same landscape, characters and journeys. The older Balanced setting maps to Auto.
+The [public game](https://ashwant-alt.github.io/ENVY/) opens the Godot 3D valley in a WebGL 2 browser. Check the renderer at the top of the pause menu. **Settings → Display** offers **Auto** for changing conditions, **Smooth** to reduce graphics work and **Crisp** for powerful devices. All three use the same landscape, characters and journeys. The older Balanced setting maps to Auto.
 
 On a slow connection, wait for Godot to finish preparing your ride. Lightweight mode is a separate choice with simpler models. If you selected it, pause and choose **Open Godot 3D** to reload the enhanced game. For local troubleshooting, use the [lightweight](http://127.0.0.1:47221/?lite=1) or [compatibility](http://127.0.0.1:47221/?compat=1) links while the development server is running. The Windows launcher uses port 47222 when available.
 

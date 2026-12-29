@@ -17,8 +17,12 @@ for(const name of ['game','controls','lite','runtime','music','starlight','perfo
 for(const [,src] of html.matchAll(/(?:src|href)="(?![?#]|https:|data:)([^"]+)"/g))
  assert(existsSync(file(src)),'Missing '+src);
 const coverURL=new URL(html.match(/property="og:image" content="([^"]+)"/)[1]);
-assert.equal(coverURL.origin,new URL(html.match(/rel="canonical" href="([^"]+)"/)[1]).origin);
-const cover=readFileSync(file(coverURL.pathname.slice(1)));
+const publicURL=new URL(html.match(/rel="canonical" href="([^"]+)"/)[1]);
+assert.equal(publicURL.href,'https://ashwant-alt.github.io/ENVY/');
+assert.equal(html.match(/property="og:url" content="([^"]+)"/)[1],publicURL.href);
+assert.equal(coverURL.href,new URL('art/envy-cover.jpg',publicURL).href);
+assert.equal(html.match(/name="twitter:image" content="([^"]+)"/)[1],coverURL.href);
+const cover=readFileSync(file(coverURL.pathname.slice(publicURL.pathname.length)));
 assert.equal(cover.readUInt16BE(0),0xffd8);
 const marker=[0xc0,0xc1,0xc2].map(b=>cover.indexOf(Buffer.from([0xff,b]))).find(offset=>offset>=0);
 assert(marker,'missing JPEG dimensions');
@@ -31,6 +35,51 @@ for(const [name,size] of Object.entries(sizes)){
  else assert.equal(bytes.subarray(0,4).toString(),'GDPC');
 }
 console.log('Verified shell, WebAssembly module and compressed Godot pack.');
+
+{
+  // Simulate missing menu dependencies without contacting the network. A page
+  // reload is the sole automatic retry. The next failure must offer a button.
+  const boot=html.match(/<script type="module" id="startValley">([\s\S]*?)<\/script>/)[1];
+  const startup=new Function('document','sessionStorage','location','navigator','setTimeout','clearTimeout','openGame','console',
+    boot.replace("import('./game.js').then","return openGame().then"));
+  const cache=new Map();
+  const storage={getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k)};
+  function simulate(openGame,store=storage,online=true){
+    const state={starts:0,ready:false,cleared:false,removed:false};
+    const elements={
+      world:{removeAttribute:key=>{assert.equal(key,'data-starting');state.ready=true}},
+      startStatus:{},retryStart:{hidden:true},startNotice:{remove:()=>{state.removed=true}}
+    };
+    const location={pathname:'/ENVY/',reload:()=>state.starts++};
+    const result=startup({getElementById:id=>elements[id]},store,location,{onLine:online},
+      f=>{state.wait=f;return 1},()=>{state.cleared=true},openGame,{error(){}});
+    return {result,state,...elements};
+  }
+  const unavailable=()=>Promise.reject(new TypeError('Failed to fetch dynamically imported module'));
+  const once=simulate(unavailable);
+  await once.result;
+  assert.equal(once.state.starts,1);
+  const twice=simulate(unavailable);
+  await twice.result;
+  assert.equal(twice.state.starts,0);
+  assert.equal(twice.retryStart.hidden,false);
+  twice.retryStart.onclick();
+  assert.equal(twice.state.starts,1);
+  const deferred=Promise.withResolvers();
+  const recovered=simulate(()=>deferred.promise);
+  recovered.state.wait();
+  assert.equal(recovered.retryStart.hidden,false);
+  deferred.resolve();
+  await recovered.result;
+  assert(recovered.state.ready&&recovered.state.removed&&recovered.state.cleared);
+  assert.equal(cache.size,0);
+  for(const test of [simulate(unavailable,storage,false),simulate(unavailable,{getItem(){throw Error('storage disabled')}}),simulate(()=>Promise.reject(new SyntaxError('syntax')))]){
+    await test.result;
+    assert.equal(test.state.starts,0);
+    assert.equal(test.retryStart.hidden,false);
+  }
+  console.log('Verified one automatic retry, manual recovery, slow startup, offline and storage-disabled visits.');
+}
 
 const jobs=new Map();
 let counter=0,programs=0,meshes=0,paint=0,linked=0;
